@@ -34,9 +34,7 @@ EMA_FAST = 20
 EMA_SLOW = 50
 RSI_LEN = 14
 ATR_LEN = 14
-ATR_INIT_MULT = 1.25   # initial stop multiple
-ATR_TRAIL_MULT = 2.0   # trailing stop multiple
-ATR_BREAKEVEN_MULT = 1.0
+# Stop loss removed - holding positions until flip signals
 
 LOOKBACK_YEARS = 3      # yfinance history period
 
@@ -145,57 +143,18 @@ def simulate_trading(mpx, signals, plus2_ohlc, minus2_ohlc):
     idx = mpx.index
 
     equity = START_EQUITY
-    position = None  # dict: {'ticker','entry_date','entry_px','shares','stop','atr_entry','highest_close'}
+    position = None  # dict: {'ticker','entry_date','entry_px','shares'}
     trades = []
-
-    # Precompute ATR for each ETF for stops/trails
-    p_atr = atr(plus2_ohlc['High'], plus2_ohlc['Low'], plus2_ohlc['Close'], ATR_LEN)
-    m_atr = atr(minus2_ohlc['High'], minus2_ohlc['Low'], minus2_ohlc['Close'], ATR_LEN)
-
-    # "Pending flip" means we saw a flip signal yesterday and will act today at open
-    pending = None  # 'bull' -> buy PLUS2; 'bear' -> buy MINUS2; 'exit' -> flat
 
     for i in range(1, len(idx)):
         d_prev = idx[i-1]
         d = idx[i]
 
-        # 1) If a stop was hit intraday on d, we exit at open of d (gap-aware handling on daily data)
-        if position is not None:
-            if position['ticker'] == PLUS2_TICKER:
-                stop_level = position['stop']
-                o = plus2_ohlc['Open'].loc[d]
-                l = plus2_ohlc['Low'].loc[d]
-                if not np.isnan(stop_level) and (o <= stop_level or l <= stop_level):
-                    exit_px = o  # conservative gap handling
-                    pnl = (exit_px - position['entry_px']) * position['shares']
-                    equity += pnl
-                    trades.append({
-                        'enter_date': position['entry_date'], 'enter_ticker': position['ticker'], 'enter_px': position['entry_px'], 'shares': position['shares'],
-                        'exit_date': d, 'exit_px': exit_px, 'pnl': pnl, 'reason': 'STOP'
-                    })
-                    position = None
-                    pending = None  # clear
-            else:
-                stop_level = position['stop']
-                o = minus2_ohlc['Open'].loc[d]
-                l = minus2_ohlc['Low'].loc[d]
-                if not np.isnan(stop_level) and (o <= stop_level or l <= stop_level):
-                    exit_px = o
-                    pnl = (exit_px - position['entry_px']) * position['shares']
-                    equity += pnl
-                    trades.append({
-                        'enter_date': position['entry_date'], 'enter_ticker': position['ticker'], 'enter_px': position['entry_px'], 'shares': position['shares'],
-                        'exit_date': d, 'exit_px': exit_px, 'pnl': pnl, 'reason': 'STOP'
-                    })
-                    position = None
-                    pending = None
-
-        # 2) Act on pending flip (from yesterday), if any, and only if vol filter was true on the signal day
         # Determine if we had a flip signal yesterday
         flip_bull_yday = bool(signals['flip_to_bull'].loc[d_prev] and signals['vol_ok'].loc[d_prev])
         flip_bear_yday = bool(signals['flip_to_bear'].loc[d_prev] and signals['vol_ok'].loc[d_prev])
 
-        # Decide today at open: close any existing position and open new one
+        # Act on flip signals: close any existing position and open new one
         if flip_bull_yday or flip_bear_yday:
             # Exit current at open of d (if any)
             if position is not None:
@@ -216,53 +175,22 @@ def simulate_trading(mpx, signals, plus2_ohlc, minus2_ohlc):
                 o = plus2_ohlc['Open'].loc[d]
                 shares = shares_to_buy(equity, o, FRACTIONAL_SHARES)
                 if shares > 0:
-                    atr_here = p_atr.loc[d]
-                    stop = o - ATR_INIT_MULT * atr_here
                     position = {
                         'ticker': PLUS2_TICKER,
                         'entry_date': d,
                         'entry_px': o,
-                        'shares': shares,
-                        'stop': stop,
-                        'atr_entry': atr_here,
-                        'highest_close': plus2_ohlc['Close'].loc[d]
+                        'shares': shares
                     }
             elif flip_bear_yday:
                 o = minus2_ohlc['Open'].loc[d]
                 shares = shares_to_buy(equity, o, FRACTIONAL_SHARES)
                 if shares > 0:
-                    atr_here = m_atr.loc[d]
-                    stop = o - ATR_INIT_MULT * atr_here
                     position = {
                         'ticker': MINUS2_TICKER,
                         'entry_date': d,
                         'entry_px': o,
-                        'shares': shares,
-                        'stop': stop,
-                        'atr_entry': atr_here,
-                        'highest_close': minus2_ohlc['Close'].loc[d]
+                        'shares': shares
                     }
-
-        # 3) While in position, update trailing/breakeven stops end-of-day
-        if position is not None:
-            if position['ticker'] == PLUS2_TICKER:
-                c = plus2_ohlc['Close'].loc[d]
-                a = p_atr.loc[d]
-                # move highest close
-                position['highest_close'] = max(position['highest_close'], c)
-                trail = position['highest_close'] - ATR_TRAIL_MULT * a
-                # breakeven if +1*ATR from entry
-                if c >= position['entry_px'] + ATR_BREAKEVEN_MULT * position['atr_entry']:
-                    position['stop'] = max(position['stop'], position['entry_px'])
-                position['stop'] = max(position['stop'], trail)
-            else:
-                c = minus2_ohlc['Close'].loc[d]
-                a = m_atr.loc[d]
-                position['highest_close'] = max(position['highest_close'], c)
-                trail = position['highest_close'] - ATR_TRAIL_MULT * a
-                if c >= position['entry_px'] + ATR_BREAKEVEN_MULT * position['atr_entry']:
-                    position['stop'] = max(position['stop'], position['entry_px'])
-                position['stop'] = max(position['stop'], trail)
 
     return equity, trades, position
 
@@ -353,31 +281,20 @@ def main():
     if flip_bull_yday:
         price = p_ohlc['Open'].iloc[-1]
         shares = shares_to_buy(final_equity, price, FRACTIONAL_SHARES)
-        stop  = price - ATR_INIT_MULT * atr(p_ohlc['High'], p_ohlc['Low'], p_ohlc['Close'], ATR_LEN).iloc[-1]
         print(f"BUY {PLUS2_TICKER} at next open | Shares: {shares:.4f}" if FRACTIONAL_SHARES else f"BUY {PLUS2_TICKER} at next open | Shares: {int(shares)}")
-        print(f"Initial stop: {stop:.2f} (1.25x ATR)")
-        print(f"Breakeven after +{ATR_BREAKEVEN_MULT:.1f}*ATR; trail at {ATR_TRAIL_MULT:.1f}*ATR from highest close")
+        print("Hold until opposite flip signal (no stop loss)")
     elif flip_bear_yday:
         price = m_ohlc['Open'].iloc[-1]
         shares = shares_to_buy(final_equity, price, FRACTIONAL_SHARES)
-        stop  = price - ATR_INIT_MULT * atr(m_ohlc['High'], m_ohlc['Low'], m_ohlc['Close'], ATR_LEN).iloc[-1]
         print(f"BUY {MINUS2_TICKER} at next open | Shares: {shares:.4f}" if FRACTIONAL_SHARES else f"BUY {MINUS2_TICKER} at next open | Shares: {int(shares)}")
-        print(f"Initial stop: {stop:.2f} (1.25x ATR)")
-        print(f"Breakeven after +{ATR_BREAKEVEN_MULT:.1f}*ATR; trail at {ATR_TRAIL_MULT:.1f}*ATR from highest close")
+        print("Hold until opposite flip signal (no stop loss)")
     else:
         if open_pos is None:
             print("No new entry — stand by (either neutral or vol filter not met).")
         else:
             # In-position management guidance
             tkr = open_pos['ticker']
-            if tkr == PLUS2_TICKER:
-                a = atr(p_ohlc['High'], p_ohlc['Low'], p_ohlc['Close'], ATR_LEN).iloc[-1]
-                c = p_ohlc['Close'].iloc[-1]
-            else:
-                a = atr(m_ohlc['High'], m_ohlc['Low'], m_ohlc['Close'], ATR_LEN).iloc[-1]
-                c = m_ohlc['Close'].iloc[-1]
-            trail_now = open_pos['highest_close'] - ATR_TRAIL_MULT * a
-            print(f"HOLD {tkr} — update stop to max(current stop, breakeven if +1*ATR hit, trail={trail_now:.2f}).")
+            print(f"HOLD {tkr} — waiting for opposite flip signal (no stop loss).")
 
 if __name__ == "__main__":
     main()
