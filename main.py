@@ -24,7 +24,7 @@ import yfinance as yf
 # =====================
 PLUS2_TICKER = "MSTX"   # +2x long
 MINUS2_TICKER = "MSTZ"  # -2x inverse
-UNDERLYING_TICKER = None # e.g., "^GSPC" or "QQQ". If None, build proxy from the pair.
+UNDERLYING_TICKER = "MSTR" # MicroStrategy - the actual underlying stock
 
 START_EQUITY = 1000.0
 FRACTIONAL_SHARES = False   # set True if your broker supports fractional; otherwise uses floor()
