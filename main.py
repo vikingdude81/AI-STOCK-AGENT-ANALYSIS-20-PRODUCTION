@@ -158,39 +158,57 @@ def simulate_trading(mpx, signals, plus2_ohlc, minus2_ohlc):
         if flip_bull_yday or flip_bear_yday:
             # Exit current at open of d (if any)
             if position is not None:
+                exit_px = None
                 if position['ticker'] == PLUS2_TICKER:
-                    exit_px = plus2_ohlc['Open'].loc[d]
+                    if d in plus2_ohlc['Open'].index:
+                        exit_px = plus2_ohlc['Open'].loc[d]
+                    else:
+                        print(f"Warning: Date {d} not found in {PLUS2_TICKER} OHLC data for exit")
                 else:
-                    exit_px = minus2_ohlc['Open'].loc[d]
-                pnl = (exit_px - position['entry_px']) * position['shares']
-                equity += pnl
-                trades.append({
-                    'enter_date': position['entry_date'], 'enter_ticker': position['ticker'], 'enter_px': position['entry_px'], 'shares': position['shares'],
-                    'exit_date': d, 'exit_px': exit_px, 'pnl': pnl, 'reason': 'FLIP'
-                })
-                position = None
+                    if d in minus2_ohlc['Open'].index:
+                        exit_px = minus2_ohlc['Open'].loc[d]
+                    else:
+                        print(f"Warning: Date {d} not found in {MINUS2_TICKER} OHLC data for exit")
+                
+                if exit_px is not None:
+                    pnl = (exit_px - position['entry_px']) * position['shares']
+                    equity += pnl
+                    trades.append({
+                        'enter_date': position['entry_date'], 'enter_ticker': position['ticker'], 'enter_px': position['entry_px'], 'shares': position['shares'],
+                        'exit_date': d, 'exit_px': exit_px, 'pnl': pnl, 'reason': 'FLIP'
+                    })
+                    position = None
+                else:
+                    # Skip this exit if we can't find the price data
+                    continue
 
             # Enter new position at today's open
             if flip_bull_yday:
-                o = plus2_ohlc['Open'].loc[d]
-                shares = shares_to_buy(equity, o, FRACTIONAL_SHARES)
-                if shares > 0:
-                    position = {
-                        'ticker': PLUS2_TICKER,
-                        'entry_date': d,
-                        'entry_px': o,
-                        'shares': shares
-                    }
+                if d in plus2_ohlc['Open'].index:
+                    o = plus2_ohlc['Open'].loc[d]
+                    shares = shares_to_buy(equity, o, FRACTIONAL_SHARES)
+                    if shares > 0:
+                        position = {
+                            'ticker': PLUS2_TICKER,
+                            'entry_date': d,
+                            'entry_px': o,
+                            'shares': shares
+                        }
+                else:
+                    print(f"Warning: Date {d} not found in {PLUS2_TICKER} OHLC data, skipping entry")
             elif flip_bear_yday:
-                o = minus2_ohlc['Open'].loc[d]
-                shares = shares_to_buy(equity, o, FRACTIONAL_SHARES)
-                if shares > 0:
-                    position = {
-                        'ticker': MINUS2_TICKER,
-                        'entry_date': d,
-                        'entry_px': o,
-                        'shares': shares
-                    }
+                if d in minus2_ohlc['Open'].index:
+                    o = minus2_ohlc['Open'].loc[d]
+                    shares = shares_to_buy(equity, o, FRACTIONAL_SHARES)
+                    if shares > 0:
+                        position = {
+                            'ticker': MINUS2_TICKER,
+                            'entry_date': d,
+                            'entry_px': o,
+                            'shares': shares
+                        }
+                else:
+                    print(f"Warning: Date {d} not found in {MINUS2_TICKER} OHLC data, skipping entry")
 
     return equity, trades, position
 
