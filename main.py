@@ -338,7 +338,7 @@ def main():
         # Note: Annualization assumes evenly-spaced returns; actual trades are event-driven
         if len(df_tr) > 1:
             # Calculate returns based on entry value for accuracy
-            df_tr['entry_value'] = df_tr['shares'] * df_tr['enter_px']
+            df_tr['entry_value'] = df_tr['shares'] * df_tr['entry_px']
             returns = df_tr['pnl'] / df_tr['entry_value']
             mean_ret = returns.mean()
             std_ret = returns.std()
@@ -375,7 +375,7 @@ def main():
         print("\n--- Monte Carlo Simulation (1000 paths, next 50 trades) ---")
         df_tr = pd.DataFrame(trades)
         # Use entry value for returns calculation in Monte Carlo as well
-        df_tr['entry_value'] = df_tr['shares'] * df_tr['enter_px']
+        df_tr['entry_value'] = df_tr['shares'] * df_tr['entry_px']
         returns = (df_tr['pnl'] / df_tr['entry_value']).values
 
         n_simulations = 1000
