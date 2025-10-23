@@ -30,21 +30,27 @@ START_EQUITY = 1000.0
 FRACTIONAL_SHARES = False   # set True if your broker supports fractional; otherwise uses floor()
 CASH_BUFFER = 0.005         # keep ~0.5% cash buffer so we can buy at next open w/o rejection
 
-EMA_FAST = 20
-EMA_SLOW = 50
-RSI_LEN = 14
-ATR_LEN = 14
+# Adjusted for hourly/4h data to capture weekly swings (1-2 trades/week)
+EMA_FAST = 10           # Faster for intraday trends (was 20 for daily)
+EMA_SLOW = 25           # Faster long-term confirmation (was 50 for daily)
+RSI_LEN = 9             # More responsive to short-term momentum (was 14)
+ATR_LEN = 9             # Volatility measure for shorter swings (was 14)
 # Stop loss removed - holding positions until flip signals
 
-LOOKBACK_YEARS = 3      # yfinance history period
+LOOKBACK_DAYS = 60      # yfinance history period for hourly data
+DATA_INTERVAL = '1h'    # '1h' for hourly, '4h' for 4-hour bars
 
 # =====================
 # ---- HELPERS --------
 # =====================
 
-def _download(tickers, years=3):
-    period = f"{years}y"
-    data = yf.download(tickers, period=period, auto_adjust=True, progress=False)
+def _download(tickers, interval='1h', days=60):
+    """
+    Download intraday data for higher-frequency trading.
+    YFinance supports up to 60-730 days of 1h/30min data depending on ticker.
+    """
+    period = f"{days}d"
+    data = yf.download(tickers, interval=interval, period=period, auto_adjust=True, progress=False)
     if isinstance(tickers, str) or len(tickers) == 1:
         # Single ticker -> ensure a consistent column format
         if isinstance(tickers, list):
@@ -119,11 +125,12 @@ def compute_signals(under_close, under_high, under_low):
     df['flip_to_bull'] = df['bull'] & df['hh_confirm']
     df['flip_to_bear'] = df['bear'] & df['ll_confirm']
 
-    # Volatility filter: 10D ATR% above 6M median
+    # Simplified volatility filter for short-term trading
+    # 10-period ATR% > 50-period median ATR% (adapted for hourly data)
     u_atr = atr(under_high, under_low, under_close, ATR_LEN)
     atrpct = (u_atr / under_close).rolling(10).mean()
-    median_6m = (u_atr / under_close).rolling(126).median()
-    df['vol_ok'] = atrpct > median_6m
+    median_short = (u_atr / under_close).rolling(50).median()
+    df['vol_ok'] = atrpct > median_short
 
     return df
 
@@ -218,7 +225,7 @@ def main():
     if UNDERLYING_TICKER:
         tickers.append(UNDERLYING_TICKER)
 
-    raw = _download(tickers, years=LOOKBACK_YEARS)
+    raw = _download(tickers, interval=DATA_INTERVAL, days=LOOKBACK_DAYS)
 
     # Unpack OHLC
     p_open = _col(raw, 'Open', PLUS2_TICKER)
@@ -269,7 +276,7 @@ def main():
 
     # -------- OUTPUTS ---------
     print("\n==============================")
-    print("Full-Stack Flip — Summary")
+    print(f"Full-Stack Flip — Summary ({DATA_INTERVAL} bars)")
     print("==============================")
     print(f"Start equity: ${START_EQUITY:,.2f}")
     print(f"Final equity: ${final_equity:,.2f}")
@@ -283,7 +290,7 @@ def main():
     if len(trades):
         print("\nLast 10 closed trades:")
         df_tr = pd.DataFrame(trades)
-        df_tr['hold_days'] = (df_tr['exit_date'] - df_tr['enter_date']).dt.days
+        df_tr['hold_hours'] = (df_tr['exit_date'] - df_tr['enter_date']).dt.total_seconds() / 3600
         print(df_tr.tail(10).to_string(index=False))
 
     # NEXT ACTION (based on latest completed day)
