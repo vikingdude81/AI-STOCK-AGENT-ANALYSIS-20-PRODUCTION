@@ -143,20 +143,20 @@ def kelly_fraction(trades, default=0.5):
     """
     if len(trades) < 10:
         return default  # Not enough data, use conservative default
-    
+
     wins = [t['pnl'] for t in trades if t['pnl'] > 0]
     losses = [abs(t['pnl']) for t in trades if t['pnl'] < 0]
-    
+
     if not wins or not losses:
         return default
-    
+
     win_rate = len(wins) / len(trades)
     avg_win = np.mean(wins)
     avg_loss = np.mean(losses)
-    
+
     kelly = (win_rate * avg_win - (1 - win_rate) * avg_loss) / avg_win
     kelly = max(0.1, min(kelly, 1.0))  # Clamp between 10% and 100%
-    
+
     return kelly * 0.5  # Half-Kelly for safety
 
 
@@ -176,11 +176,11 @@ def simulate_trading(mpx, signals, plus2_ohlc, minus2_ohlc):
     mpx: DataFrame with market calendar index
     signals: DataFrame from compute_signals
     plus2_ohlc, minus2_ohlc: dicts with 'Open','High','Low','Close' Series
-    
+
     Includes realistic slippage and transaction costs for hourly trading.
     """
     idx = mpx.index
-    
+
     # Transaction cost model (basis points)
     COMMISSION_BPS = 0.0  # Most brokers are zero commission now
     SLIPPAGE_BPS = 5.0    # ~0.05% slippage on leveraged ETFs (wider spreads)
@@ -213,14 +213,14 @@ def simulate_trading(mpx, signals, plus2_ohlc, minus2_ohlc):
                         exit_px = minus2_ohlc['Open'].loc[d]
                     else:
                         print(f"Warning: Date {d} not found in {MINUS2_TICKER} OHLC data for exit")
-                
+
                 if exit_px is not None:
                     # Apply slippage on exit (assume we cross the spread)
                     exit_px_adjusted = exit_px * (1 - TOTAL_COST_BPS / 10000)
                     pnl = (exit_px_adjusted - position['entry_px']) * position['shares']
                     equity += pnl
                     trades.append({
-                        'enter_date': position['entry_date'], 'enter_ticker': position['ticker'], 'enter_px': position['entry_px'], 'shares': position['shares'],
+                        'enter_date': position['entry_date'], 'enter_ticker': position['ticker'], 'entry_px': position['entry_px'], 'shares': position['shares'],
                         'exit_date': d, 'exit_px': exit_px_adjusted, 'pnl': pnl, 'reason': 'FLIP'
                     })
                     position = None
@@ -230,7 +230,7 @@ def simulate_trading(mpx, signals, plus2_ohlc, minus2_ohlc):
 
             # Enter new position at today's open with Kelly sizing
             kelly_frac = kelly_fraction(trades, default=1.0)  # Use full-stack until enough trades
-            
+
             if flip_bull_yday:
                 if d in plus2_ohlc['Open'].index:
                     o = plus2_ohlc['Open'].loc[d]
@@ -330,22 +330,25 @@ def main():
         pnl = sum(t['pnl'] for t in trades)
         wins = sum(1 for t in trades if t['pnl'] > 0)
         print(f"Total PnL: ${pnl:,.2f} | Win rate: {wins}/{len(trades)} = {100*wins/len(trades):.1f}%")
-        
+
         # Institutional risk metrics
         df_tr = pd.DataFrame(trades)
-        
+
         # Sharpe Ratio (annualized, assuming ~6000 trading hours/year)
+        # Note: Annualization assumes evenly-spaced returns; actual trades are event-driven
         if len(df_tr) > 1:
-            returns = df_tr['pnl'] / START_EQUITY
+            # Calculate returns based on entry value for accuracy
+            df_tr['entry_value'] = df_tr['shares'] * df_tr['enter_px']
+            returns = df_tr['pnl'] / df_tr['entry_value']
             mean_ret = returns.mean()
             std_ret = returns.std()
             sharpe = (mean_ret / std_ret) * np.sqrt(6000 / len(df_tr)) if std_ret > 0 else 0
-            
+
             # Sortino Ratio (downside deviation only)
             downside = returns[returns < 0]
             downside_std = downside.std() if len(downside) > 1 else std_ret
             sortino = (mean_ret / downside_std) * np.sqrt(6000 / len(df_tr)) if downside_std > 0 else 0
-            
+
             # Max Drawdown
             equity_curve = [START_EQUITY]
             for t in trades:
@@ -354,12 +357,12 @@ def main():
             running_max = equity_series.expanding().max()
             drawdown = (equity_series - running_max) / running_max
             max_dd = drawdown.min()
-            
+
             # Profit Factor
             gross_profit = df_tr[df_tr['pnl'] > 0]['pnl'].sum()
             gross_loss = abs(df_tr[df_tr['pnl'] < 0]['pnl'].sum())
             profit_factor = gross_profit / gross_loss if gross_loss > 0 else float('inf')
-            
+
             print(f"\n--- Risk Metrics ---")
             print(f"Sharpe Ratio: {sharpe:.2f}")
             print(f"Sortino Ratio: {sortino:.2f}")
@@ -371,12 +374,14 @@ def main():
     if len(trades) >= 20:
         print("\n--- Monte Carlo Simulation (1000 paths, next 50 trades) ---")
         df_tr = pd.DataFrame(trades)
-        returns = (df_tr['pnl'] / START_EQUITY).values
-        
+        # Use entry value for returns calculation in Monte Carlo as well
+        df_tr['entry_value'] = df_tr['shares'] * df_tr['enter_px']
+        returns = (df_tr['pnl'] / df_tr['entry_value']).values
+
         n_simulations = 1000
         n_future_trades = 50
         final_equities = []
-        
+
         for _ in range(n_simulations):
             sim_equity = final_equity
             for _ in range(n_future_trades):
@@ -384,19 +389,19 @@ def main():
                 ret = np.random.choice(returns)
                 sim_equity += sim_equity * ret
             final_equities.append(sim_equity)
-        
+
         final_equities = np.array(final_equities)
-        
+
         # Risk metrics from Monte Carlo
         var_95 = np.percentile(final_equities, 5)  # 5th percentile
         cvar_95 = final_equities[final_equities <= var_95].mean()  # Expected shortfall
         median_outcome = np.median(final_equities)
-        
+
         print(f"Expected Equity (median): ${median_outcome:,.2f}")
         print(f"95% VaR (worst 5%): ${var_95:,.2f} ({(var_95/final_equity - 1)*100:.1f}%)")
         print(f"95% CVaR (tail risk): ${cvar_95:,.2f} ({(cvar_95/final_equity - 1)*100:.1f}%)")
         print(f"Best Case (95th percentile): ${np.percentile(final_equities, 95):,.2f}")
-    
+
     # Trade log (last 10)
     if len(trades):
         print("\nLast 10 closed trades:")
