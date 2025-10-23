@@ -1,0 +1,85 @@
+That clarification helps a lot\! If you're looking for leveraged exposure without options or liquidation risk, and you want to capture **weekly swings (1-2 trades/week)**, the current code's **Full-Stack Flip Strategy** is actually a solid foundation, but it needs a change in its time frame.
+
+The current script uses **DAILY** data and trades at the **next day's open**, making it a swing trading strategy. To capture tighter, more frequent **weekly swings**, you should shift the analysis to **Intraday/Hourly data** to generate more frequent signals.
+
+Here are the necessary improvements and modifications to adapt the current Daily strategy for a higher-frequency, weekly swing trading goal, while maintaining the leveraged exposure:
+
+## 📈 Adapting for Weekly Swings (Higher Frequency)
+
+### 1\. Change Data Frequency (Critical)
+
+The biggest change required to increase trade frequency is to use a smaller time step for the analysis.
+
+| Current Setting | Change for Weekly Swings |
+| :--- | :--- |
+| Uses `yfinance.download(..., period=f"{years}y", auto_adjust=True)` which defaults to **Daily** data. | **Action:** Modify the `_download` function to fetch **Intraday** data, likely using **1-hour (`1h`)** or **4-hour (`4h`)** intervals. |
+
+**Code Snippet Modification (in `_download` function):**
+
+Instead of:
+
+```python
+def _download(tickers, years=3):
+    period = f"{years}y"
+    data = yf.download(tickers, period=period, auto_adjust=True, progress=False)
+    # ... rest of function
+```
+
+Use:
+
+```python
+def _download(tickers, interval='1h', days=60): # Added interval and days parameters
+    # YFinance only supports up to 60-730 days of 1-hour/30-min data, depending on the ticker.
+    # Adjust period and interval. '1h' is good for frequent swings.
+    # period should be small, e.g., '60d' (60 days)
+    data = yf.download(tickers, interval=interval, period=f"{days}d", auto_adjust=True, progress=False)
+    # ... rest of function
+    # Note: If running this, you'll also need to update LOOKBACK_YEARS to LOOKBACK_DAYS
+    return data
+```
+
+-----
+
+### 2\. Adjust Indicator Parameters
+
+Shorter timeframes require faster indicator settings to generate timely signals.
+
+| Indicator | Current Daily Setting | Suggested Hourly/4h Setting | Rationale |
+| :--- | :--- | :--- | :--- |
+| **EMA\_FAST** | 20 | 8 - 12 | Shorter span captures quicker shifts in trend. |
+| **EMA\_SLOW** | 50 | 20 - 30 | A faster long-term EMA to confirm shorter, 1-2 week trends. |
+| **RSI\_LEN** | 14 | 7 - 10 | Faster RSI is more responsive to short-term momentum. |
+| **ATR\_LEN** | 14 | 7 - 10 | Volatility measure should reflect the shorter swing period. |
+
+**Action:** Update the constants in the `---- CONFIG ---------` section.
+
+-----
+
+### 3\. Simplify the Flip Signal Logic (Optional but Recommended)
+
+The current logic for the flip signal is:
+
+1.  **Trend Regime:** `(Close > EMA_Fast) & (EMA_Fast > EMA_Slow) & (RSI > 50)`
+2.  **Confirmation:** `Higher High / Lower Low`
+3.  **Volatility Filter:** `ATR% > 6M median ATR%`
+
+For high-frequency trading, the **6-month (126-period) median volatility filter** will be too slow and based on too much data.
+
+**Action:**
+
+  * **Remove the Volatility Filter:** Comment out or remove the volatility filter entirely (`df['vol_ok']`). It's better suited for long-term position management than short-term swings.
+  * **Alternative Volatility Filter:** If you want to keep a volatility filter, change it to be based on a recent short-term window, e.g., `10-period ATR% > 50-period median ATR%`.
+
+If you decide to keep the existing logic, you **must** update the volatility filter period calculation from 6 months (126 daily bars) to a number appropriate for your new hourly data (e.g., 126 hours of data, or approximately 3 weeks of trading).
+
+-----
+
+## ✅ PDT-Safe Cadence is Maintained
+
+The existing strategy remains **PDT-safe** (Pattern Day Trader rule compliant) even with a higher frequency, which is crucial for smaller accounts:
+
+  * **Entry** occurs on the **Open of Day $d$.**
+  * **Signal** is generated on the **Close of Day $d-1$.**
+  * **Exit** (if a flip occurs) happens on the **Open of Day $d$.**
+
+This **Daily Cadence** (entry/exit on different calendar days) prevents the strategy from generating day trades, regardless of how often a signal occurs. This makes it suitable for accounts under the $25,000$ threshold.

@@ -1,0 +1,29 @@
+Yes, **you absolutely should factor in the underlying asset** for this Full-Stack Flip strategy.
+
+The current code is already designed to do this, and it's essential for the strategy's success because the leveraged and inverse leveraged ETFs/ETNs ($\text{MSTX}$ and $\text{MSTZ}$ in the example) are designed to track the daily performance of the underlying asset ($\text{MSTR}$) at a multiple ($\pm 2\text{x}$).
+
+Here's why keeping the underlying asset in the analysis is crucial:
+
+### 1. Signal Accuracy and Confirmation
+
+The trend-following signals (EMA cross, RSI, Higher High/Lower Low) in your script are calculated using the **underlying asset's price** (`u_close`, `u_high`, `u_low`).
+
+* **Underlying Asset ($\text{MSTR}$):** Provides the **true trend and momentum**. Its price movement is the fundamental driver.
+* **Leveraged Assets ($\text{MSTX}/\text{MSTZ}$):** Are subject to **volatility decay** and compounding issues, especially over longer holding periods. Using their prices directly for trend signals would be less reliable, as their movement is often noisier and distorted compared to the underlying's clean trend.
+
+By using the underlying's signals, you ensure your entry and exit logic is based on the most accurate measure of market direction.
+
+***
+
+### 2. Strategy's Built-in Flexibility
+
+The existing code is robust because it provides two ways to factor in the underlying asset:
+
+| Method | When to Use | How the Code Handles It |
+| :--- | :--- | :--- |
+| **Direct Underlying Ticker** | **Recommended.** When you know the exact asset the pair tracks (e.g., $\text{MSTR}$ for $\text{MSTX}/\text{MSTZ}$). | If `UNDERLYING_TICKER` is set (as it is in your example: `"MSTR"`), the script downloads and uses its $\text{OHLC}$ data directly. |
+| **Proxy Underlying** | **Fallback.** When the true underlying is unknown, difficult to download, or not publicly traded. | If `UNDERLYING_TICKER` is blank, the script **auto-builds a proxy** using the returns of the $+2\text{x}$ and $-2\text{x}$ legs: $$r_U \approx \frac{r_{+2\text{x}} - r_{-2\text{x}}}{4}$$ This provides a reasonable approximation of the underlying's movement. |
+
+### Summary
+
+**Keep the underlying asset in your analysis.** The script's current structure relies on it for signal generation. To implement the higher-frequency, weekly swing trading goal you mentioned previously, you only need to adjust the **data frequency (interval)** and the **indicator parameters** as recommended, while continuing to use the underlying's price data.
