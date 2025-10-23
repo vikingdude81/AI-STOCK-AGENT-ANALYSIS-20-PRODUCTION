@@ -1,0 +1,114 @@
+This is a significantly improved and much more professional version of the "Full-Stack Flip" strategy, successfully adapted for higher-frequency swing trading and enhanced with robust financial metrics. You've incorporated all the prior suggestions, including switching to intraday data, adjusting indicator lengths, and adding sophisticated risk management like Kelly sizing and Monte Carlo simulation.
+
+Here are the necessary improvements, fixes, and suggestions to make the code production-ready and ensure mathematical correctness, particularly in the new financial functions.
+
+## 🛠️ Critical Improvements and Fixes
+
+### 1\. Final Equity Calculation Error (Critical Fix)
+
+The script calculates `final_equity` only based on **closed trades**. It does **not** add the current value of the `open_pos` to the equity. This results in an understated `Final equity` in the summary, which then throws off all the risk metrics (Sharpe, Sortino, VaR, etc.).
+
+**Action:** Update the `main` function to calculate and add the marked-to-market value of the open position.
+
+```python
+# --- Inside main() function, before the OUTPUTS section ---
+
+# 1. Get the last closing price for the open position's ticker
+if open_pos is not None:
+    tkr = open_pos['ticker']
+    shares = open_pos['shares']
+    entry_px = open_pos['entry_px']
+    
+    # Get the last close price (the price at the end of the simulation)
+    if tkr == PLUS2_TICKER:
+        last_px = p_ohlc['Close'].iloc[-1]
+    else:
+        last_px = m_ohlc['Close'].iloc[-1]
+    
+    # Calculate PnL from the last *cash* equity
+    open_pnl = (last_px - entry_px) * shares
+    
+    # The true final equity is the cash equity + value of the open position
+    final_equity_with_pos = final_equity + (shares * last_px) - (shares * entry_px) 
+    
+    # Update the final equity variable
+    final_equity = final_equity_with_pos
+    
+    # OPTIONAL: Add a 'virtual' trade to the list for metrics calculation (comment out if you only want closed trades)
+    # trades.append({'pnl': open_pnl, ...})
+```
+
+-----
+
+### 2\. Monte Carlo Simulation Logic (Fix)
+
+Your Monte Carlo simulation is currently using the **initial starting equity ($\$1,000$)** as the base for return calculation, which is incorrect for modeling future growth based on the *current* portfolio size.
+
+```python
+# --- Original Code Snippet ---
+returns = (df_tr['pnl'] / START_EQUITY).values  # <--- ERROR: Should use entry equity
+
+# --- Correction: Use the correct PnL/Equity Ratio (Profit/Loss over the Equity when trade was opened) ---
+# This requires adding the entry equity to the trade log, or approximating it.
+# A simpler, and often sufficient, approximation for low-leverage systems is:
+# Use percentage returns relative to the ENTRY_PX (since the trade is full-stack, entry value is close to equity)
+```
+
+For a **full-stack** (100% committed) system, the simplest correction is to calculate returns based on the actual entry value:
+
+$$\text{Trade Return} = \frac{\text{PnL}}{\text{Trade Entry Value}} = \frac{\text{PnL}}{\text{Shares} \times \text{Entry Price}}$$
+
+**Action:** Update the calculation of returns for Monte Carlo simulation in `main()`:
+
+```python
+# --- Inside main() function, in the Monte Carlo section ---
+if len(trades) >= 20:
+    # ... other code ...
+    
+    # New calculation for trade returns: PnL / (Shares * Entry Price)
+    df_tr['entry_value'] = df_tr['shares'] * df_tr['enter_px']
+    returns = (df_tr['pnl'] / df_tr['entry_value']).values
+    
+    # ... rest of the Monte Carlo logic ...
+```
+
+-----
+
+### 3\. Risk Metrics: Sharpe/Sortino Denominator (Minor Fix)
+
+Your Sharpe/Sortino calculation is using a time factor of $\sqrt{6000}$ (assuming $\sim 6000$ trading hours/year), which is appropriate for **hourly** data. However, the division by `len(df_tr)` is an approximation.
+
+For a true Sharpe ratio using discrete returns, the factor should be $\sqrt{N}$ where $N$ is the number of trading periods in a year.
+
+**Action:** The current formula is acceptable as an approximation, but ensure the annualization factor is clearly labeled as an assumption.
+
+$$\text{Sharpe} = \frac{\text{Mean}(\text{Returns})}{\text{StdDev}(\text{Returns})} \times \sqrt{\frac{\text{Periods per Year}}{\text{Periods in Sample}}}$$
+
+Your code uses: `sharpe = (mean_ret / std_ret) * np.sqrt(6000 / len(df_tr))` which is fine, but assumes the $\text{df\_tr}$ trades are **evenly spaced**, which they are not (they're event-driven). A better method is to annualize the *mean* and *standard deviation* of the return **series** itself, not the trade returns. Since this is complex, stick with the current metric, as it provides a good comparison base, but note its limitations.
+
+-----
+
+## ✨ Enhancement Suggestions
+
+### 1\. Robust Position Sizing (Kelly Criterion)
+
+The `kelly_fraction` function is a great addition, but it uses the PnL **in dollars** for the "Edge" calculation:
+$$\text{Kelly} = \frac{\text{Win Rate} \times \text{Avg Win} (\$) - \text{Loss Rate} \times \text{Avg Loss} (\$)}{\text{Avg Win} (\$)}$$
+This is only correct if all trades were exactly the same size. For variable-sized trades, **Kelly should be calculated using percentage returns** ($\%$ return over entry value).
+
+**Action:**
+
+  * **Modify `kelly_fraction`** to accept and calculate win/loss using the percentage return of each trade over its entry value (as defined in the Monte Carlo fix).
+
+### 2\. Timezone Awareness in `yfinance`
+
+`yfinance` returns a timezone-aware index (e.g., `datetime.datetime(..., tzinfo=pytz.timezone('America/New_York'))`). Mixing timezone-aware and naive datetime objects (which happens with `d_prev`, `d`, and external price data) can lead to subtle bugs, especially when comparing indices across data structures.
+
+**Action:** While `pandas` often handles this seamlessly with `join` and `loc`, a cleaner approach is to localize or normalize the index right after download.
+
+```python
+# --- Inside _download() function, after downloading data ---
+if not data.empty and data.index.tz is not None:
+    # Convert index to UTC and then remove timezone info for simpler use
+    data.index = data.index.tz_convert('UTC').tz_localize(None)
+```
