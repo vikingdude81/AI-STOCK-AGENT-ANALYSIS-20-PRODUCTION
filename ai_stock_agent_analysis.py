@@ -759,6 +759,25 @@ def agent_mshgfn_timing(ticker, verbose=True):
         mid_return = (close.iloc[-1] / close.iloc[-periods[1]] - 1) * 100
         long_return = (close.iloc[-1] / close.iloc[-periods[2]] - 1) * 100
         
+        # Trend Strength Analysis
+        trends_aligned = sum([short_trend, mid_trend, long_trend])
+        
+        # Calculate trend strength (average of absolute returns)
+        trend_strength = (abs(short_return) + abs(mid_return) + abs(long_return)) / 3
+        
+        # Determine trend quality
+        if trends_aligned == 3:
+            trend_quality = "STRONG"
+        elif trends_aligned == 2:
+            trend_quality = "DEVELOPING"
+        elif trends_aligned == 1:
+            trend_quality = "WEAK"
+        else:
+            trend_quality = "BEARISH"
+        
+        # Check for trend acceleration (short > mid > long indicates building momentum)
+        trend_accelerating = short_return > mid_return > long_return if short_trend else False
+        
         trend_data = {
             'short_trend': short_trend,
             'mid_trend': mid_trend,
@@ -767,6 +786,10 @@ def agent_mshgfn_timing(ticker, verbose=True):
             'short_return': short_return,
             'mid_return': mid_return,
             'long_return': long_return,
+            'trends_aligned': trends_aligned,
+            'trend_strength': trend_strength,
+            'trend_quality': trend_quality,
+            'trend_accelerating': trend_accelerating,
         }
         
         if verbose:
@@ -774,6 +797,10 @@ def agent_mshgfn_timing(ticker, verbose=True):
             print(f" [i] Mid ({periods[1]}d): {'↑' if mid_trend else '↓'} {mid_return:.1f}%")
             print(f" [i] Long ({periods[2]}d): {'↑' if long_trend else '↓'} {long_return:.1f}%")
             print(f" [i] Volume: {'Above' if vol_force else 'Below'} Average")
+            print(f" [i] Trend Alignment: {trends_aligned}/3 ({trend_quality})")
+            print(f" [i] Trend Strength: {trend_strength:.1f}%")
+            if trend_accelerating:
+                print(f" [!] Trend Accelerating: Momentum building")
         
         if short_trend and mid_trend and vol_force:
             if verbose:
@@ -1183,9 +1210,39 @@ def _print_detailed_summary(results, universe):
         print("📋 WATCHLIST - STOCKS TO MONITOR")
         print('='*70)
         
-        # Categorize watchlist by score
+        # Categorize watchlist by score and trend strength
         strong_watch = [s for s in results['watchlist'] if s['technical_score'] >= 1]
         weak_watch = [s for s in results['watchlist'] if s['technical_score'] == 0]
+        
+        # Further categorize by trend strength
+        developing_trends = []
+        weak_trends = []
+        
+        for s in results['watchlist']:
+            trend_data = s.get('agents', {}).get('mshgfn', {}).get('trend_data', {})
+            aligned = trend_data.get('trends_aligned', 0)
+            if aligned == 2:
+                developing_trends.append(s)
+            elif aligned == 1:
+                weak_trends.append(s)
+        
+        if developing_trends:
+            print(f"\n⚡ DEVELOPING TRENDS ({len(developing_trends)} stocks) - 2/3 timeframes aligned:")
+            for s in developing_trends:
+                ticker = s['ticker']
+                score = s['technical_score']
+                agents = s.get('agents', {})
+                trend = agents.get('mshgfn', {}).get('trend_data', {})
+                
+                strength = trend.get('trend_strength', 0)
+                quality = trend.get('trend_quality', 'UNKNOWN')
+                accelerating = trend.get('trend_accelerating', False)
+                ml_conf = agents.get('dynamic_ml', {}).get('confidence', 0)
+                
+                print(f"   • {ticker} ({score}/3): {quality} trend, Strength: {strength:.1f}%")
+                print(f"     Returns: {trend.get('short_return', 0):+.1f}%/{trend.get('mid_return', 0):+.1f}%/{trend.get('long_return', 0):+.1f}%")
+                print(f"     ML: {ml_conf:.0%} | {'🚀 Accelerating' if accelerating else 'Building'}")
+                print(f"     ⚡ HIGH PRIORITY: One trend flip away from buy signal")
         
         if strong_watch:
             print(f"\n🔸 STRONG WATCH ({len(strong_watch)} stocks) - Close to buy signals:")
@@ -1201,7 +1258,9 @@ def _print_detailed_summary(results, universe):
                 else:
                     trend = agents.get('mshgfn', {}).get('trend_data', {})
                     if trend:
-                        reasons.append(f"Timing ✗ (Misaligned: {trend.get('short_return', 0):+.1f}%/{trend.get('mid_return', 0):+.1f}%/{trend.get('long_return', 0):+.1f}%)")
+                        aligned = trend.get('trends_aligned', 0)
+                        strength = trend.get('trend_strength', 0)
+                        reasons.append(f"Timing {aligned}/3 (Strength: {strength:.1f}%)")
                 
                 if agents.get('dynamic_ml', {}).get('pass'):
                     conf = agents['dynamic_ml'].get('confidence', 0)
@@ -1213,20 +1272,37 @@ def _print_detailed_summary(results, universe):
                 print(f"   • {ticker} ({score}/3): {' | '.join(reasons)}")
                 print(f"     → Monitor for trend alignment or ML confidence improvement")
         
-        if weak_watch:
-            print(f"\n🔹 MONITORING ({len(weak_watch)} stocks) - Fundamental pass, awaiting technicals:")
-            for s in weak_watch[:10]:  # Show first 10
+        if weak_trends:
+            print(f"\n🔸 WEAK TRENDS ({len(weak_trends)} stocks) - 1/3 timeframe aligned:")
+            for s in weak_trends[:10]:
                 ticker = s['ticker']
                 agents = s.get('agents', {})
                 trend = agents.get('mshgfn', {}).get('trend_data', {})
+                strength = trend.get('trend_strength', 0)
+                ml_conf = agents.get('dynamic_ml', {}).get('confidence', 0)
                 
-                if trend:
-                    print(f"   • {ticker}: Trends not aligned ({trend.get('short_return', 0):+.1f}%/{trend.get('mid_return', 0):+.1f}%/{trend.get('long_return', 0):+.1f}%)")
-                else:
-                    print(f"   • {ticker}: Awaiting technical setup")
+                print(f"   • {ticker}: Strength {strength:.1f}%, ML {ml_conf:.0%}")
+                print(f"     Returns: {trend.get('short_return', 0):+.1f}%/{trend.get('mid_return', 0):+.1f}%/{trend.get('long_return', 0):+.1f}%")
             
-            if len(weak_watch) > 10:
-                print(f"   ... and {len(weak_watch)-10} more")
+            if len(weak_trends) > 10:
+                print(f"   ... and {len(weak_trends)-10} more")
+        
+        if weak_watch:
+            remaining = [s for s in weak_watch if s not in developing_trends and s not in weak_trends]
+            if remaining:
+                print(f"\n🔹 MONITORING ({len(remaining)} stocks) - Fundamental pass, awaiting technicals:")
+                for s in remaining[:10]:  # Show first 10
+                    ticker = s['ticker']
+                    agents = s.get('agents', {})
+                    trend = agents.get('mshgfn', {}).get('trend_data', {})
+                    
+                    if trend:
+                        print(f"   • {ticker}: Trends not aligned ({trend.get('short_return', 0):+.1f}%/{trend.get('mid_return', 0):+.1f}%/{trend.get('long_return', 0):+.1f}%)")
+                    else:
+                        print(f"   • {ticker}: Awaiting technical setup")
+                
+                if len(remaining) > 10:
+                    print(f"   ... and {len(remaining)-10} more")
     
     # Rejection Analysis
     if reject_count > 0:
