@@ -21,6 +21,58 @@ CONFIG = {
     },
     'ricci': {
         'min_score': 0.6,               # Minimum correlation score
+
+# Optional: Financial Modeling Prep API for better fundamental data
+# Get free API key at: https://site.financialmodelingprep.com/developer/docs/
+FMP_API_KEY = os.environ.get('FMP_API_KEY', '')  # Set this in Replit Secrets
+
+def get_fmp_fundamentals(ticker):
+    """
+    Fetch fundamental data from Financial Modeling Prep API.
+    Requires FMP_API_KEY environment variable.
+    
+    Returns: dict with 'price', 'fcf', 'shares', 'market_cap'
+    """
+    if not FMP_API_KEY:
+        return None
+    
+    try:
+        import requests
+        
+        # Get key metrics
+        url = f"https://financialmodelingprep.com/api/v3/key-metrics/{ticker}?apikey={FMP_API_KEY}"
+        response = requests.get(url, timeout=5)
+        
+        if response.status_code != 200:
+            return None
+        
+        data = response.json()
+        if not data:
+            return None
+        
+        latest = data[0]
+        
+        # Get quote for current price
+        quote_url = f"https://financialmodelingprep.com/api/v3/quote/{ticker}?apikey={FMP_API_KEY}"
+        quote_response = requests.get(quote_url, timeout=5)
+        
+        if quote_response.status_code != 200:
+            return None
+        
+        quote = quote_response.json()
+        if not quote:
+            return None
+        
+        return {
+            'price': quote[0].get('price'),
+            'fcf': latest.get('freeCashFlowPerShare', 0) * latest.get('numberOfShares', 0),
+            'shares': latest.get('numberOfShares'),
+            'market_cap': latest.get('marketCap'),
+        }
+    except Exception as e:
+        return None
+
+
         'max_peers': 5,                 # Maximum peers to return
         'lookback': "6mo",              # Lookback period
     },
@@ -273,9 +325,50 @@ def agent_tepper_valuation(ticker, verbose=True):
         fcf = info.get('freeCashFlow')
         shares = info.get('sharesOutstanding')
         
+        # Fallback: Try to get current price from history if missing
+        if price is None:
+            try:
+                hist = stock.history(period="1d")
+                if not hist.empty:
+                    price = hist['Close'].iloc[-1]
+            except:
+                pass
+        
+        # Fallback: Try to calculate FCF from cash flow statement
+        if fcf is None or shares is None:
+            try:
+                # Get cash flow statement
+                cf = stock.cashflow
+                if not cf.empty and 'Free Cash Flow' in cf.index:
+                    fcf = cf.loc['Free Cash Flow'].iloc[0]
+                elif not cf.empty and 'Operating Cash Flow' in cf.index:
+                    # Approximate FCF = Operating CF - CapEx
+                    ocf = cf.loc['Operating Cash Flow'].iloc[0] if 'Operating Cash Flow' in cf.index else 0
+                    capex = cf.loc['Capital Expenditure'].iloc[0] if 'Capital Expenditure' in cf.index else 0
+                    fcf = ocf - abs(capex)  # CapEx is usually negative
+                
+                # Get shares from balance sheet
+                if shares is None:
+                    bs = stock.balance_sheet
+                    if not bs.empty and 'Ordinary Shares Number' in bs.index:
+                        shares = bs.loc['Ordinary Shares Number'].iloc[0]
+            except:
+                pass
+        
+        # Last resort: Try FMP API if available
+        if (price is None or fcf is None or shares is None) and FMP_API_KEY:
+            if verbose:
+                print(f" [i] Trying FMP API fallback...")
+            fmp_data = get_fmp_fundamentals(ticker)
+            if fmp_data:
+                price = price or fmp_data.get('price')
+                fcf = fcf or fmp_data.get('fcf')
+                shares = shares or fmp_data.get('shares')
+        
         if price is None or fcf is None or shares is None:
             if verbose:
-                print(f" [!] Missing data for {ticker}")
+                print(f" [!] Missing data for {ticker} (Price: {price is not None}, FCF: {fcf is not None}, Shares: {shares is not None})")
+                print(f" [i] TIP: Set FMP_API_KEY in Secrets for better data coverage (free at financialmodelingprep.com)")
             return False, None
         
         # Also check for zero shares to avoid division by zero
