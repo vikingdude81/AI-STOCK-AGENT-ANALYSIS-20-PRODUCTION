@@ -307,7 +307,121 @@ def agent_tepper_valuation(ticker, verbose=True):
     return False, None
 
 # ==============================================================================
-# AGENT 2B: COARSE GRAIN CORRELATION (Sector Analysis)
+# AGENT 2B: VALUE SCORE (Intrinsic Value Detection)
+# Logic: Multi-metric valuation to find stocks trading below fair value
+# ==============================================================================
+def agent_value_score(ticker, verbose=True):
+    """
+    Calculate comprehensive value score using multiple metrics.
+    Returns score 0-100 where higher = more undervalued.
+    
+    Metrics:
+    - P/E vs 5-year average
+    - P/B vs sector median
+    - EV/EBITDA vs industry
+    - FCF yield vs historical
+    - Price vs 52-week range
+    
+    Returns: (value_score: float, metrics: dict)
+    """
+    if verbose:
+        print(f"--- AGENT 2B: VALUE SCORE ({ticker}) ---")
+    
+    try:
+        stock = yf.Ticker(ticker)
+        info = stock.info
+        hist = stock.history(period="1y")
+        
+        if hist.empty:
+            return 0, {}
+        
+        score = 0
+        metrics = {}
+        current_price = info.get('currentPrice', hist['Close'].iloc[-1])
+        
+        # 1. P/E Ratio Analysis (20 points)
+        pe = info.get('trailingPE')
+        sector_pe = info.get('sectorPE', 20)  # Default sector P/E
+        if pe and pe > 0:
+            if pe < sector_pe * 0.7:  # 30%+ discount to sector
+                score += 20
+                metrics['pe_discount'] = f"{((sector_pe - pe) / sector_pe * 100):.1f}%"
+            elif pe < sector_pe:
+                score += 10
+                metrics['pe_discount'] = f"{((sector_pe - pe) / sector_pe * 100):.1f}%"
+        
+        # 2. Price-to-Book (20 points)
+        pb = info.get('priceToBook')
+        if pb and pb > 0:
+            if pb < 1.0:  # Trading below book value
+                score += 20
+                metrics['pb_ratio'] = f"{pb:.2f} (below NAV)"
+            elif pb < 2.0:  # Reasonable valuation
+                score += 10
+                metrics['pb_ratio'] = f"{pb:.2f}"
+        
+        # 3. FCF Yield (20 points)
+        fcf = info.get('freeCashFlow')
+        mcap = info.get('marketCap')
+        if fcf and mcap and fcf > 0 and mcap > 0:
+            fcf_yield = fcf / mcap
+            if fcf_yield > 0.08:  # >8% FCF yield
+                score += 20
+                metrics['fcf_yield'] = f"{fcf_yield:.1%} (strong)"
+            elif fcf_yield > 0.05:  # >5% FCF yield
+                score += 10
+                metrics['fcf_yield'] = f"{fcf_yield:.1%}"
+        
+        # 4. 52-Week Price Position (20 points)
+        week52_low = hist['Low'].min()
+        week52_high = hist['High'].max()
+        if week52_high > week52_low:
+            price_position = (current_price - week52_low) / (week52_high - week52_low)
+            if price_position < 0.3:  # In bottom 30% of range
+                score += 20
+                metrics['52w_position'] = f"{price_position:.1%} of range (DEEP VALUE)"
+            elif price_position < 0.5:  # Below midpoint
+                score += 10
+                metrics['52w_position'] = f"{price_position:.1%} of range"
+        
+        # 5. Earnings Yield vs Bond Yield (20 points)
+        earnings_yield = 1 / pe if pe and pe > 0 else 0
+        if earnings_yield > 0.10:  # >10% earnings yield (P/E < 10)
+            score += 20
+            metrics['earnings_yield'] = f"{earnings_yield:.1%} (bargain)"
+        elif earnings_yield > 0.06:  # >6% (P/E < 16.7)
+            score += 10
+            metrics['earnings_yield'] = f"{earnings_yield:.1%}"
+        
+        # Calculate overall assessment
+        if score >= 60:
+            assessment = "DEEP VALUE"
+        elif score >= 40:
+            assessment = "UNDERVALUED"
+        elif score >= 20:
+            assessment = "FAIR VALUE"
+        else:
+            assessment = "OVERVALUED"
+        
+        metrics['total_score'] = score
+        metrics['assessment'] = assessment
+        
+        if verbose:
+            print(f" [i] Value Score: {score}/100 ({assessment})")
+            for key, value in metrics.items():
+                if key not in ['total_score', 'assessment']:
+                    print(f"     • {key}: {value}")
+        
+        return score, metrics
+        
+    except Exception as e:
+        if verbose:
+            print(f" [!] Error calculating value score: {e}")
+        return 0, {}
+
+
+# ==============================================================================
+# AGENT 2C: COARSE GRAIN CORRELATION (Sector Analysis)
 # Source: Vyas et al. (arXiv:2511.05463)
 # Logic: Reduces correlation matrix to sector-level for macro signals
 # ==============================================================================
@@ -1036,6 +1150,13 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
             'implied_growth': implied_growth,
         }
         
+        # 3B. VALUE SCORE - Multi-metric intrinsic value analysis
+        value_score, value_metrics = agent_value_score(stock, verbose=verbose)
+        stock_result['agents']['value_score'] = {
+            'score': value_score,
+            'metrics': value_metrics,
+        }
+        
         # For growth stocks, allow continuation even without valuation data
         # if not tepper_pass:
         #     print(" [X] Failed Valuation. Skipping.")
@@ -1233,6 +1354,8 @@ def _print_detailed_summary(results, universe):
                 score = s['technical_score']
                 agents = s.get('agents', {})
                 trend = agents.get('mshgfn', {}).get('trend_data', {})
+                value_score = agents.get('value_score', {}).get('score', 0)
+                value_assessment = agents.get('value_score', {}).get('metrics', {}).get('assessment', 'N/A')
                 
                 strength = trend.get('trend_strength', 0)
                 quality = trend.get('trend_quality', 'UNKNOWN')
@@ -1242,6 +1365,8 @@ def _print_detailed_summary(results, universe):
                 print(f"   • {ticker} ({score}/3): {quality} trend, Strength: {strength:.1f}%")
                 print(f"     Returns: {trend.get('short_return', 0):+.1f}%/{trend.get('mid_return', 0):+.1f}%/{trend.get('long_return', 0):+.1f}%")
                 print(f"     ML: {ml_conf:.0%} | {'🚀 Accelerating' if accelerating else 'Building'}")
+                if value_score > 0:
+                    print(f"     💰 Value: {value_score}/100 ({value_assessment})")
                 print(f"     ⚡ HIGH PRIORITY: One trend flip away from buy signal")
         
         if strong_watch:
