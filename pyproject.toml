@@ -7,5 +7,8 @@ requires-python = ">=3.11"
 dependencies = [
     "numpy>=2.3.2",
     "pandas>=2.3.1",
+    "requests>=2.32.5",
+    "schedule>=1.2.2",
+    "scikit-learn>=1.7.2",
     "yfinance>=0.2.65",
 ]

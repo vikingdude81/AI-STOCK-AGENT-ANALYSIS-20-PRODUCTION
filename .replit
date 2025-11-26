@@ -3,7 +3,7 @@ modules = ["python-3.11"]
 
 [nix]
 channel = "stable-25_05"
-packages = ["glibcLocales"]
+packages = ["glibcLocales", "unzip"]
 
 [unitTest]
 language = "python3"
@@ -28,15 +28,15 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Trading Strategy"
+args = "Stock Analysis"
 
 [[workflows.workflow]]
-name = "Trading Strategy"
+name = "Stock Analysis"
 author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "python main.py"
+args = "python main.py growth"
 
 [workflows.workflow.metadata]
 outputType = "console"
