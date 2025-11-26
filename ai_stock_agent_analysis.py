@@ -12,7 +12,7 @@ import os
 # ==============================================================================
 CONFIG = {
     'alchemy': {
-        'max_market_cap': 100e9,       # $100B max (adjusted for growth stocks)
+        'max_market_cap': 500e9,       # $500B max (allow mega-cap momentum stocks)
         'min_fcf_yield': 0.00,          # 0% minimum (allow any positive FCF for growth)
     },
     'tepper': {
@@ -125,8 +125,15 @@ def get_growth_stocks():
         'ACHR', 'TCBP', 'MGTI', 'RXRX', 'SPCE', 'LU', 'SIG'
     ]
     
+    # Major market movers (mega-caps with momentum)
+    mega_cap_movers = [
+        'AAPL', 'META', 'NVDA', 'TSLA', 'GOOGL', 'MSFT', 'AMD', 'AMZN',
+        'AVGO', 'NFLX', 'ADBE', 'CRM', 'ORCL', 'NOW', 'ASML', 
+        'SHOP', 'SQ', 'PYPL', 'UBER', 'ABNB', 'RBLX', 'U'
+    ]
+    
     # Combine and remove duplicates
-    return list(set(base + user_watchlist))
+    return list(set(base + user_watchlist + mega_cap_movers))
 
 def get_value_stocks():
     """Value-oriented stocks for screening"""
