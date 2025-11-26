@@ -122,7 +122,7 @@ def get_growth_stocks():
     user_watchlist = [
         'UBER', 'TSLA', 'HSBC', 'SGOL', 'NFLX', 'JPM', 'NVDA', 'OKLO', 
         'CLOV', 'GOOGL', 'MSFT', 'ASTS', 'GLXY', 'AMD', 'AMZN', 'MSTR', 
-        'ACHR', 'TCBP', 'MGTI', 'RXRX', 'SPCE', 'LU', 'SIG', 'ETAL'
+        'ACHR', 'TCBP', 'MGTI', 'RXRX', 'SPCE', 'LU', 'SIG'
     ]
     
     # Combine and remove duplicates
@@ -327,7 +327,7 @@ def compute_coarse_grained_correlation(tickers, lookback="6mo", verbose=True):
         
         # Fill NaN values before calculating returns to avoid deprecation warning
         data = data.ffill()
-        returns = data.pct_change().dropna()
+        returns = data.pct_change(fill_method=None).dropna()
         
         # Map stocks to sectors
         stock_sector_map = {}
