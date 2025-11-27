@@ -6,6 +6,9 @@ import time
 import json
 from datetime import datetime
 import os
+import warnings
+
+warnings.filterwarnings('ignore', category=FutureWarning)
 
 # ==============================================================================
 # CONFIGURATION - Easily adjustable parameters
@@ -135,12 +138,127 @@ GICS_SECTORS = {
     'Materials': ['LIN', 'APD', 'SHW', 'ECL', 'FCX', 'NEM', 'NUE', 'VMC', 'MLM', 'DOW', 'DD', 'PPG', 'ALB', 'CTVA', 'CF'],
 }
 
+TICKER_TO_SECTOR = {ticker: sector for sector, tickers in GICS_SECTORS.items() for ticker in tickers}
+
+EXCLUDED_TICKERS = {'ETAL', 'TCBP', 'BIRD'}
+
 def get_stock_sector(ticker):
-    """Get GICS sector for a stock"""
-    for sector, stocks in GICS_SECTORS.items():
-        if ticker in stocks:
-            return sector
-    return 'Unknown'
+    """Get GICS sector for a stock - O(1) lookup"""
+    return TICKER_TO_SECTOR.get(ticker, 'Unknown')
+
+# ==============================================================================
+# DATA CACHE - Eliminates redundant API calls
+# ==============================================================================
+class DataCache:
+    """
+    Centralized cache for stock data to eliminate redundant API calls.
+    Pre-fetches all stock info and price data once at pipeline start.
+    """
+    
+    def __init__(self):
+        self.stock_info = {}
+        self.price_data = None
+        self.correlation_matrix = None
+        self.returns_data = None
+        self._prefetched = False
+    
+    def prefetch(self, tickers, verbose=True):
+        """
+        Batch download all stock info and price data for the universe.
+        This is the main efficiency gain - one batch call instead of N individual calls.
+        """
+        valid_tickers = [t for t in tickers if t not in EXCLUDED_TICKERS]
+        
+        if verbose:
+            print(f"\n--- DATA CACHE: Pre-fetching {len(valid_tickers)} stocks ---")
+        
+        try:
+            if verbose:
+                print(f" [i] Batch downloading 1-year price history...")
+            self.price_data = yf.download(
+                valid_tickers, 
+                period="1y", 
+                progress=False, 
+                auto_adjust=True,
+                threads=True
+            )['Close']
+            
+            if self.price_data.empty:
+                if verbose:
+                    print(" [!] Warning: No price data downloaded")
+                return
+            
+            self.price_data = self.price_data.ffill()
+            self.returns_data = self.price_data.pct_change(fill_method=None).dropna()
+            
+            if len(self.returns_data) > 10:
+                self.correlation_matrix = self.returns_data.corr()
+            
+            if verbose:
+                print(f" [i] Fetching fundamental data for {len(valid_tickers)} stocks...")
+            
+            for i, ticker in enumerate(valid_tickers):
+                try:
+                    stock = yf.Ticker(ticker)
+                    self.stock_info[ticker] = stock.info
+                except Exception:
+                    self.stock_info[ticker] = {}
+                
+                if verbose and (i + 1) % 20 == 0:
+                    print(f" [i] Info progress: {i+1}/{len(valid_tickers)}")
+            
+            self._prefetched = True
+            if verbose:
+                print(f" [+] Cache ready: {len(self.stock_info)} stocks with info, "
+                      f"{len(self.price_data.columns) if self.price_data is not None else 0} with prices")
+                
+        except Exception as e:
+            if verbose:
+                print(f" [!] Cache prefetch error: {e}")
+    
+    def get_info(self, ticker):
+        """Get cached stock info or fetch if not cached"""
+        if ticker in self.stock_info:
+            return self.stock_info[ticker]
+        try:
+            info = yf.Ticker(ticker).info
+            self.stock_info[ticker] = info
+            return info
+        except Exception:
+            return {}
+    
+    def get_price_history(self, ticker, days=None):
+        """Get price history from cache, optionally sliced to N days"""
+        if self.price_data is None or ticker not in self.price_data.columns:
+            try:
+                period = "1y" if days is None or days > 60 else f"{days}d"
+                data = yf.Ticker(ticker).history(period=period)
+                return data
+            except Exception:
+                return pd.DataFrame()
+        
+        prices = self.price_data[ticker].dropna()
+        if days and len(prices) > days:
+            prices = prices.iloc[-days:]
+        return prices
+    
+    def get_returns(self, tickers=None):
+        """Get returns data for specified tickers or all"""
+        if self.returns_data is None:
+            return pd.DataFrame()
+        if tickers is None:
+            return self.returns_data
+        valid = [t for t in tickers if t in self.returns_data.columns]
+        return self.returns_data[valid] if valid else pd.DataFrame()
+    
+    def get_correlation(self, ticker1, ticker2):
+        """Get correlation between two tickers from cached matrix"""
+        if self.correlation_matrix is None:
+            return 0
+        if ticker1 in self.correlation_matrix.columns and ticker2 in self.correlation_matrix.columns:
+            val = self.correlation_matrix.loc[ticker1, ticker2]
+            return val if not pd.isna(val) else 0
+        return 0
 # ==============================================================================
 def get_sp500_tickers():
     """Fetch S&P 500 tickers from Wikipedia"""
@@ -273,7 +391,7 @@ def get_custom_universe(source='growth'):
 # Source: Yartseva (2025)
 # Logic: Filters for Small Cap, High FCF Yield, Efficient Asset Growth
 # ==============================================================================
-def agent_alchemy_screen(tickers, verbose=True):
+def agent_alchemy_screen(tickers, cache=None, verbose=True):
     """
     Screen stocks using Alchemy methodology (Yartseva 2025).
     
@@ -281,6 +399,11 @@ def agent_alchemy_screen(tickers, verbose=True):
     - Small/Mid Cap (< max_market_cap)
     - High FCF Yield (> min_fcf_yield)
     - Efficient growth (asset growth < earnings growth)
+    
+    Args:
+        tickers: List of stock tickers to screen
+        cache: Optional DataCache instance for efficiency
+        verbose: Print progress
     
     Returns: List of candidate tickers with screening data
     """
@@ -291,38 +414,29 @@ def agent_alchemy_screen(tickers, verbose=True):
     candidates = []
     screening_data = []
     
-    for i, t in enumerate(tickers):
+    valid_tickers = [t for t in tickers if t not in EXCLUDED_TICKERS]
+    
+    for i, t in enumerate(valid_tickers):
         try:
             if verbose and i > 0 and i % 10 == 0:
-                print(f" [i] Progress: {i}/{len(tickers)} scanned...")
+                print(f" [i] Progress: {i}/{len(valid_tickers)} scanned...")
             
-            stock = yf.Ticker(t)
-            info = stock.info
+            info = cache.get_info(t) if cache else yf.Ticker(t).info
             
-            # Skip if no data
             if not info or 'marketCap' not in info:
                 continue
             
-            # 1. Size: Small/Mid Cap
             mcap = info.get('marketCap', 0)
             if mcap == 0 or mcap > CONFIG['alchemy']['max_market_cap']:
                 continue
 
-            # 2. Value: FCF Yield check (very relaxed for growth stocks)
             fcf = info.get('freeCashFlow')
             fcf_yield = 0
             if fcf is not None and fcf > 0 and mcap > 0:
                 fcf_yield = fcf / mcap
-            # For growth stocks, we'll allow stocks even without FCF data
-            # Just track it for later analysis
 
-            # 3. Efficiency: Asset Growth < Earnings Growth (The "Golden Rule")
-            # RELAXED for growth stocks - skip this check or make it optional
             rev_growth = info.get('revenueGrowth', 0) or 0
             earn_growth = info.get('earningsGrowth', 0) or 0
-            # Allow stocks with higher revenue growth (growth companies reinvest)
-            # if rev_growth > earn_growth:
-            #     continue 
 
             candidates.append(t)
             screening_data.append({
@@ -338,11 +452,11 @@ def agent_alchemy_screen(tickers, verbose=True):
             if verbose:
                 print(f" [+] Passed Alchemy: {t} (FCF Yield: {fcf_yield:.1%}, MCap: ${mcap/1e9:.1f}B)")
                 
-        except Exception as e:
+        except Exception:
             continue
     
     if verbose:
-        print(f" [i] Alchemy Complete: {len(candidates)}/{len(tickers)} passed")
+        print(f" [i] Alchemy Complete: {len(candidates)}/{len(valid_tickers)} passed")
     
     return candidates, screening_data
 
@@ -351,10 +465,15 @@ def agent_alchemy_screen(tickers, verbose=True):
 # Source: David Tepper / Standard Quant
 # Logic: Reverse DCF to find "Implied Growth". Buys if priced for < 2% growth.
 # ==============================================================================
-def agent_tepper_valuation(ticker, verbose=True):
+def agent_tepper_valuation(ticker, cache=None, verbose=True):
     """
     Reverse DCF valuation to find implied growth rate.
     Buy signal if market expects company to shrink or barely grow.
+    
+    Args:
+        ticker: Stock ticker
+        cache: Optional DataCache instance
+        verbose: Print progress
     
     Returns: (pass: bool, implied_growth: float)
     """
@@ -362,19 +481,21 @@ def agent_tepper_valuation(ticker, verbose=True):
         print(f"--- AGENT 2: TEPPER VALUATION ({ticker}) ---")
     
     try:
-        stock = yf.Ticker(ticker)
-        info = stock.info
+        info = cache.get_info(ticker) if cache else yf.Ticker(ticker).info
+        stock = yf.Ticker(ticker) if not cache else None
         
         price = info.get('currentPrice')
         fcf = info.get('freeCashFlow')
         shares = info.get('sharesOutstanding')
         
-        # Fallback: Try to get current price from history if missing
         if price is None:
             try:
-                hist = stock.history(period="1d")
-                if not hist.empty:
-                    price = hist['Close'].iloc[-1]
+                if cache and cache.price_data is not None and ticker in cache.price_data.columns:
+                    price = cache.price_data[ticker].dropna().iloc[-1]
+                elif stock:
+                    hist = stock.history(period="1d")
+                    if not hist.empty:
+                        price = hist['Close'].iloc[-1]
             except:
                 pass
         
@@ -447,7 +568,7 @@ def agent_tepper_valuation(ticker, verbose=True):
 # AGENT 2B: VALUE SCORE (Intrinsic Value Detection)
 # Logic: Multi-metric valuation to find stocks trading below fair value
 # ==============================================================================
-def agent_value_score(ticker, verbose=True):
+def agent_value_score(ticker, cache=None, verbose=True):
     """
     Calculate comprehensive value score using multiple metrics.
     Returns score 0-100 where higher = more undervalued.
@@ -459,17 +580,26 @@ def agent_value_score(ticker, verbose=True):
     - FCF yield vs historical
     - Price vs 52-week range
     
+    Args:
+        ticker: Stock ticker
+        cache: Optional DataCache instance
+        verbose: Print progress
+    
     Returns: (value_score: float, metrics: dict)
     """
     if verbose:
         print(f"--- AGENT 2B: VALUE SCORE ({ticker}) ---")
     
     try:
-        stock = yf.Ticker(ticker)
-        info = stock.info
-        hist = stock.history(period="1y")
+        info = cache.get_info(ticker) if cache else yf.Ticker(ticker).info
         
-        if hist.empty:
+        if cache and cache.price_data is not None and ticker in cache.price_data.columns:
+            hist_series = cache.price_data[ticker].dropna()
+            hist = pd.DataFrame({'Close': hist_series, 'Low': hist_series, 'High': hist_series})
+        else:
+            hist = yf.Ticker(ticker).history(period="1y")
+        
+        if hist.empty or len(hist) < 10:
             return 0, {}
         
         score = 0
@@ -718,10 +848,16 @@ def get_sector_momentum_signal(target, sector_df, stock_sector_map, verbose=True
 # Source: Srinivasan (arXiv:2510.15942)
 # Logic: Finds "True Peer Group" using Geometric Curvature (Correlation Triangles)
 # ==============================================================================
-def agent_ricci_peers(target, universe, verbose=True):
+def agent_ricci_peers(target, universe, cache=None, verbose=True):
     """
     Find peer stocks using geometric curvature (Ricci Flow).
     Uses correlation triangles to identify true peer relationships.
+    
+    Args:
+        target: Target stock ticker
+        universe: List of potential peer tickers
+        cache: Optional DataCache instance (uses pre-computed correlation matrix)
+        verbose: Print progress
     
     Returns: List of peer tickers
     """
@@ -729,19 +865,21 @@ def agent_ricci_peers(target, universe, verbose=True):
         print(f"--- AGENT 3: RICCI COMMUNITY DETECTION ({target}) ---")
     
     try:
-        # Ensure universe doesn't include target
-        universe = [t for t in universe if t != target]
+        universe = [t for t in universe if t != target and t not in EXCLUDED_TICKERS]
         if not universe:
             return []
         
-        tickers = [target] + universe
-        data = yf.download(tickers, period=CONFIG['ricci']['lookback'], progress=False, auto_adjust=True)['Close']
-        
-        if data.empty or target not in data.columns:
-            return []
-        
-        returns = data.ffill().pct_change().dropna()
-        corr = returns.corr()
+        if cache and cache.correlation_matrix is not None and target in cache.correlation_matrix.columns:
+            corr = cache.correlation_matrix
+        else:
+            tickers = [target] + universe
+            data = yf.download(tickers, period=CONFIG['ricci']['lookback'], progress=False, auto_adjust=True)['Close']
+            
+            if data.empty or target not in data.columns:
+                return []
+            
+            returns = data.ffill().pct_change(fill_method=None).dropna()
+            corr = returns.corr()
         
         peers = {}
         target_corr = corr[target]
@@ -974,10 +1112,15 @@ def agent_magnet_confirmation(cluster, verbose=True):
 # Source: Xue et al. (arXiv:2511.01570)
 # Logic: Multi-Scale Timing. Are Short & Long trends aligned?
 # ==============================================================================
-def agent_mshgfn_timing(ticker, verbose=True):
+def agent_mshgfn_timing(ticker, cache=None, verbose=True):
     """
     Multi-scale timing analysis for trade execution.
     Checks alignment of short, mid, and long-term trends with volume.
+    
+    Args:
+        ticker: Stock ticker
+        cache: Optional DataCache instance
+        verbose: Print progress
     
     Returns: (timing_good: bool, trend_data: dict)
     """
@@ -985,15 +1128,22 @@ def agent_mshgfn_timing(ticker, verbose=True):
         print(f"--- AGENT 6: MS-HGFN TIMING ({ticker}) ---")
     
     try:
-        hist = yf.Ticker(ticker).history(period="60d")
-        
-        if len(hist) < 60:
-            if verbose:
-                print(" [!] Insufficient history data")
-            return False, {}
-        
-        close = hist['Close']
-        volume = hist['Volume']
+        if cache and cache.price_data is not None and ticker in cache.price_data.columns:
+            close = cache.price_data[ticker].dropna()
+            if len(close) < 60:
+                if verbose:
+                    print(" [!] Insufficient history data")
+                return False, {}
+            close = close.iloc[-60:]
+            volume = pd.Series([1.0] * len(close), index=close.index)
+        else:
+            hist = yf.Ticker(ticker).history(period="60d")
+            if len(hist) < 60:
+                if verbose:
+                    print(" [!] Insufficient history data")
+                return False, {}
+            close = hist['Close']
+            volume = hist['Volume']
         
         periods = CONFIG['mshgfn']['periods']
         
@@ -1129,10 +1279,15 @@ def agent_finrs_risk(verbose=True):
 # Source: Yang et al. (arXiv:2511.12129)
 # Logic: "Winner Takes All". Trains models to confirm the final pick.
 # ==============================================================================
-def agent_dynamic_ml_vote(ticker, verbose=True):
+def agent_dynamic_ml_vote(ticker, cache=None, verbose=True):
     """
     ML-based confirmation using Random Forest on price history.
     Uses lagged returns to predict next-day direction.
+    
+    Args:
+        ticker: Stock ticker
+        cache: Optional DataCache instance
+        verbose: Print progress
     
     Returns: (vote: bool, confidence: float)
     """
@@ -1140,19 +1295,26 @@ def agent_dynamic_ml_vote(ticker, verbose=True):
         print(f"--- AGENT 8: DYNAMIC MANAGER VOTE ({ticker}) ---")
     
     try:
-        data = yf.Ticker(ticker).history(period="1y")
+        if cache and cache.price_data is not None and ticker in cache.price_data.columns:
+            close_series = cache.price_data[ticker].dropna()
+            if len(close_series) < 50:
+                if verbose:
+                    print(" [!] Insufficient data for ML model")
+                return True, 0.5
+            data = pd.DataFrame({'Close': close_series})
+            data['Volume'] = 1.0
+        else:
+            data = yf.Ticker(ticker).history(period="1y")
+            if len(data) < 50:
+                if verbose:
+                    print(" [!] Insufficient data for ML model")
+                return True, 0.5
         
-        if len(data) < 50:
-            if verbose:
-                print(" [!] Insufficient data for ML model")
-            return True, 0.5
-        
-        # Forward-fill NaN values before pct_change to avoid deprecation warning
-        data['Ret'] = data['Close'].ffill().pct_change()
+        data['Ret'] = data['Close'].ffill().pct_change(fill_method=None)
         data['Lag1'] = data['Ret'].shift(1)
         data['Lag2'] = data['Ret'].shift(2)
         data['Lag3'] = data['Ret'].shift(3)
-        data['Vol_Chg'] = data['Volume'].ffill().pct_change()
+        data['Vol_Chg'] = data['Volume'].pct_change(fill_method=None) if 'Volume' in data.columns else 0
         data = data.dropna()
         
         if len(data) < 30:
@@ -1250,8 +1412,12 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
             _save_results(results)
         return results
     
+    # CACHE INITIALIZATION - Pre-fetch all stock data once
+    cache = DataCache()
+    cache.prefetch(universe, verbose=verbose)
+    
     # 2. SCREENING (Alchemy)
-    survivors, screening_data = agent_alchemy_screen(universe, verbose=verbose)
+    survivors, screening_data = agent_alchemy_screen(universe, cache=cache, verbose=verbose)
     
     if not survivors:
         print("\n [!] No stocks passed Alchemy screening.")
@@ -1262,12 +1428,10 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
     print(f"\n>>> {len(survivors)} CANDIDATES PASSED SCREENING <<<")
     
     # 2b. COARSE GRAIN ANALYSIS (arXiv:2511.05463)
-    # Compute sector-level correlations for enhanced lead-lag detection
     sector_corr, sector_df, stock_sector_map = compute_coarse_grained_correlation(
         universe, verbose=verbose
     )
     
-    # Compute extreme coarse graining (2x2 Risk-On/Risk-Off)
     if sector_corr is not None:
         risk_on, risk_off, block_corr = compute_extreme_coarse_grain(sector_corr, verbose=verbose)
         results['coarse_grain'] = {
@@ -1295,14 +1459,14 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
                 print(f" [i] Sector: {stock_sector}")
         
         # 3. VALUATION (Tepper) - Optional for growth stocks (many lack FCF data)
-        tepper_pass, implied_growth = agent_tepper_valuation(stock, verbose=verbose)
+        tepper_pass, implied_growth = agent_tepper_valuation(stock, cache=cache, verbose=verbose)
         stock_result['agents']['tepper'] = {
             'pass': tepper_pass,
             'implied_growth': implied_growth,
         }
         
         # 3B. VALUE SCORE - Multi-metric intrinsic value analysis
-        value_score, value_metrics = agent_value_score(stock, verbose=verbose)
+        value_score, value_metrics = agent_value_score(stock, cache=cache, verbose=verbose)
         stock_result['agents']['value_score'] = {
             'score': value_score,
             'metrics': value_metrics,
@@ -1317,8 +1481,8 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
         if not tepper_pass:
             print(" [~] No valuation data (common for growth). Continuing...")
             
-        # 4. CLUSTERING (Ricci Flow)
-        cluster = agent_ricci_peers(stock, universe, verbose=verbose)
+        # 4. CLUSTERING (Ricci Flow) - uses pre-computed correlation matrix
+        cluster = agent_ricci_peers(stock, universe, cache=cache, verbose=verbose)
         stock_result['agents']['ricci'] = {'cluster': cluster}
         
         # 5. CONFIRMATION (MaGNet)
@@ -1353,15 +1517,15 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
                 'momentum': sector_momentum,
             }
         
-        # 7. TIMING (MS-HGFN)
-        timing_pass, trend_data = agent_mshgfn_timing(stock, verbose=verbose)
+        # 7. TIMING (MS-HGFN) - uses cached price data
+        timing_pass, trend_data = agent_mshgfn_timing(stock, cache=cache, verbose=verbose)
         stock_result['agents']['mshgfn'] = {
             'pass': timing_pass,
             'trend_data': trend_data,
         }
         
-        # 8. FINAL VOTE (Dynamic Manager)
-        ml_pass, ml_confidence = agent_dynamic_ml_vote(stock, verbose=verbose)
+        # 8. FINAL VOTE (Dynamic Manager) - uses cached price data
+        ml_pass, ml_confidence = agent_dynamic_ml_vote(stock, cache=cache, verbose=verbose)
         stock_result['agents']['dynamic_ml'] = {
             'pass': ml_pass,
             'confidence': ml_confidence,

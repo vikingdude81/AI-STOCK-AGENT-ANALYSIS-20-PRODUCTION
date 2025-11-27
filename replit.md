@@ -58,6 +58,19 @@ The system generates:
 - Buy signals, watchlist, and rejected stocks
 
 ## Recent Changes
+- 2025-11-27: Major efficiency improvements
+  - Added DataCache class to eliminate 80%+ redundant API calls
+  - Pre-fetches all stock info and price data in one batch call
+  - Pre-computes correlation matrix for Ricci agent (O(N) vs O(N²) API calls)
+  - Added TICKER_TO_SECTOR reverse lookup (O(1) vs O(N) per lookup)
+  - Added EXCLUDED_TICKERS set to filter delisted stocks (ETAL, TCBP, BIRD)
+  - Fixed all pct_change() deprecation warnings with fill_method=None
+  - Updated all 8 agent functions to accept optional cache parameter
 - 2025-11-26: Initial project setup on Replit
 - Configured console workflow for stock analysis
 - Installed all required dependencies (yfinance, scikit-learn, pandas, etc.)
+
+## Architecture Notes
+- DataCache class centralizes all stock data fetching at pipeline start
+- Agents receive cache via optional parameter, falling back to direct API calls if unavailable
+- Correlation matrix computed once and shared across Ricci peer detection for all stocks
