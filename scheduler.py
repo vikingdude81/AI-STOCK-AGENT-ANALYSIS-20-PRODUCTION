@@ -55,7 +55,13 @@ CONFIG = {
 def send_email_alert(subject, body, html_body=None):
     """Send email alert with buy signals"""
     if not CONFIG['alerts']['email']['enabled']:
+        print("[!] Email alerts are DISABLED in config")
         return
+    
+    print(f"\n[EMAIL DEBUG]")
+    print(f"  Sender: {CONFIG['alerts']['email']['sender_email']}")
+    print(f"  Recipient: {CONFIG['alerts']['email']['recipient_email']}")
+    print(f"  Subject: {subject}")
     
     try:
         msg = MIMEMultipart('alternative')
@@ -68,17 +74,26 @@ def send_email_alert(subject, body, html_body=None):
         if html_body:
             msg.attach(MIMEText(html_body, 'html'))
         
+        print(f"  Connecting to {CONFIG['alerts']['email']['smtp_server']}:{CONFIG['alerts']['email']['smtp_port']}...")
+        
         # Send email
         with smtplib.SMTP(CONFIG['alerts']['email']['smtp_server'], 
                          CONFIG['alerts']['email']['smtp_port']) as server:
+            print(f"  Starting TLS...")
             server.starttls()
+            print(f"  Logging in...")
             server.login(CONFIG['alerts']['email']['sender_email'],
                         CONFIG['alerts']['email']['sender_password'])
+            print(f"  Sending message...")
             server.send_message(msg)
         
-        print(f"[✓] Email alert sent to {CONFIG['alerts']['email']['recipient_email']}")
+        print(f"[✓] Email alert sent successfully to {CONFIG['alerts']['email']['recipient_email']}")
     except Exception as e:
-        print(f"[✗] Email alert failed: {e}")
+        print(f"\n[✗] EMAIL FAILED!")
+        print(f"    Error Type: {type(e).__name__}")
+        print(f"    Error Message: {e}")
+        import traceback
+        traceback.print_exc()
 
 
 def send_slack_alert(message):
