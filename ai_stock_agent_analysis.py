@@ -45,6 +45,8 @@ CONFIG = {
     'scanner': {
         'rate_limit_delay': 2,          # Seconds between universe scans
         'ml_n_estimators': 50,          # Random Forest trees (reduced for speed)
+        'max_stocks_per_scan': 20,      # Limit stocks per scan to avoid rate limits
+        'rotation_enabled': True,       # Enable stock rotation across scans
     },
     'coarse_grain': {
         'n_sectors': 11,                # GICS sectors for coarse graining
@@ -57,15 +59,11 @@ CONFIG = {
 }
 
 # ==============================================================================
-# EXTERNAL API INTEGRATION
+# FINANCIAL MODELING PREP API INTEGRATION
 # ==============================================================================
-# Financial Modeling Prep API for better fundamental data
+# Optional: Financial Modeling Prep API for better fundamental data
 # Get free API key at: https://site.financialmodelingprep.com/developer/docs/
 FMP_API_KEY = os.environ.get('FMP_API_KEY', '')  # Set this in Replit Secrets
-
-# FRED (Federal Reserve Economic Data) API for macro indicators
-# Get free API key at: https://fredaccount.stlouisfed.org/apikeys
-FRED_API_KEY = os.environ.get('FRED_API_KEY', '')  # Set this in Replit Secrets
 
 def get_fmp_fundamentals(ticker):
     """
@@ -112,162 +110,6 @@ def get_fmp_fundamentals(ticker):
         }
     except Exception as e:
         return None
-
-
-def get_fred_economic_data(verbose=True):
-    """
-    Fetch key economic indicators from FRED API.
-    Requires FRED_API_KEY environment variable.
-    
-    Returns: dict with economic indicators
-    """
-    if not FRED_API_KEY:
-        if verbose:
-            print(" [i] TIP: Set FRED_API_KEY in Secrets for economic data (free at stlouisfed.org)")
-        return None
-    
-    try:
-        import requests
-        from datetime import datetime, timedelta
-        
-        # Key economic indicators
-        indicators = {
-            'GDP': 'GDP',                    # Real GDP
-            'UNRATE': 'unemployment',         # Unemployment Rate
-            'CPIAUCSL': 'inflation',          # Consumer Price Index
-            'FEDFUNDS': 'fed_funds_rate',     # Federal Funds Rate
-            'DGS10': 'treasury_10y',          # 10-Year Treasury Rate
-            'T10Y2Y': 'yield_curve',          # 10Y-2Y Treasury Spread
-            'DCOILWTICO': 'oil_price',        # WTI Crude Oil Price
-            'DEXUSEU': 'dollar_euro',         # US Dollar vs Euro
-            'UMCSENT': 'consumer_sentiment',  # U. of Michigan Consumer Sentiment
-            'ICSA': 'unemployment_claims',    # Initial Jobless Claims
-        }
-        
-        base_url = "https://api.stlouisfed.org/fred/series/observations"
-        
-        # Get last 3 months of data for each indicator
-        end_date = datetime.now().strftime('%Y-%m-%d')
-        start_date = (datetime.now() - timedelta(days=90)).strftime('%Y-%m-%d')
-        
-        economic_data = {
-            'timestamp': datetime.now().isoformat(),
-            'indicators': {}
-        }
-        
-        for series_id, name in indicators.items():
-            try:
-                params = {
-                    'series_id': series_id,
-                    'api_key': FRED_API_KEY,
-                    'file_type': 'json',
-                    'observation_start': start_date,
-                    'observation_end': end_date,
-                    'sort_order': 'desc',
-                    'limit': 1
-                }
-                
-                response = requests.get(base_url, params=params, timeout=5)
-                
-                if response.status_code == 200:
-                    data = response.json()
-                    if 'observations' in data and data['observations']:
-                        latest = data['observations'][0]
-                        value = latest.get('value', '.')
-                        if value != '.':
-                            economic_data['indicators'][name] = {
-                                'value': float(value),
-                                'date': latest.get('date'),
-                                'series_id': series_id
-                            }
-            except Exception:
-                continue
-        
-        if verbose and economic_data['indicators']:
-            print(f" [i] FRED Economic Data Retrieved:")
-            for name, data in economic_data['indicators'].items():
-                print(f"     • {name}: {data['value']:.2f} (as of {data['date']})")
-        
-        return economic_data
-        
-    except Exception as e:
-        if verbose:
-            print(f" [!] Error fetching FRED data: {e}")
-        return None
-
-
-def analyze_macro_conditions(economic_data, verbose=True):
-    """
-    Analyze macro economic conditions for market regime.
-    Returns: (regime: str, risk_score: float)
-    
-    Regimes: 'EXPANSION', 'SLOWDOWN', 'RECESSION', 'RECOVERY'
-    Risk Score: 0.0 (safe) to 1.0 (dangerous)
-    """
-    if not economic_data or not economic_data.get('indicators'):
-        return 'UNKNOWN', 0.5
-    
-    indicators = economic_data['indicators']
-    risk_factors = []
-    
-    # 1. Yield Curve Inversion (recession predictor)
-    if 'yield_curve' in indicators:
-        yield_curve = indicators['yield_curve']['value']
-        if yield_curve < 0:
-            risk_factors.append(('Inverted Yield Curve', 0.3))
-        elif yield_curve < 0.25:
-            risk_factors.append(('Flattening Yield Curve', 0.15))
-    
-    # 2. Unemployment Trend
-    if 'unemployment' in indicators:
-        unemployment = indicators['unemployment']['value']
-        if unemployment > 5.0:
-            risk_factors.append(('Elevated Unemployment', 0.2))
-        elif unemployment > 4.0:
-            risk_factors.append(('Rising Unemployment', 0.1))
-    
-    # 3. Fed Funds Rate (restrictive policy)
-    if 'fed_funds_rate' in indicators:
-        fed_rate = indicators['fed_funds_rate']['value']
-        if fed_rate > 5.0:
-            risk_factors.append(('Restrictive Fed Policy', 0.15))
-        elif fed_rate > 4.0:
-            risk_factors.append(('Tight Monetary Policy', 0.1))
-    
-    # 4. Inflation
-    if 'inflation' in indicators and 'inflation' in economic_data.get('indicators', {}):
-        # This would need YoY calculation, simplified here
-        pass
-    
-    # 5. Consumer Sentiment
-    if 'consumer_sentiment' in indicators:
-        sentiment = indicators['consumer_sentiment']['value']
-        if sentiment < 60:
-            risk_factors.append(('Weak Consumer Sentiment', 0.15))
-        elif sentiment < 70:
-            risk_factors.append(('Declining Sentiment', 0.1))
-    
-    # Calculate total risk score
-    risk_score = min(sum(score for _, score in risk_factors), 1.0)
-    
-    # Determine regime
-    if risk_score < 0.2:
-        regime = 'EXPANSION'
-    elif risk_score < 0.4:
-        regime = 'SLOWDOWN'
-    elif risk_score < 0.6:
-        regime = 'RECOVERY'
-    else:
-        regime = 'RECESSION'
-    
-    if verbose:
-        print(f"\n [i] MACRO REGIME: {regime} (Risk Score: {risk_score:.2f})")
-        if risk_factors:
-            print(f" [!] Risk Factors:")
-            for factor, score in risk_factors:
-                print(f"     • {factor} (+{score:.2f})")
-    
-    return regime, risk_score
 
 # ==============================================================================
 # RISK-ON / RISK-OFF SECTOR CLASSIFICATIONS (for Extreme Coarse Graining)
@@ -321,32 +163,73 @@ def get_nasdaq100_tickers():
         'MAR', 'ABNB', 'ORLY', 'MNST', 'NXPI', 'CTAS', 'FTNT', 'MCHP', 'PCAR', 'CHTR'
     ]
 
-def get_growth_stocks():
-    """High-growth small/mid cap stocks (curated watchlist + user watchlist from TradingView)"""
-    # Original growth universe
-    base = [
-        'HIMS', 'CROX', 'ULTA', 'FIVE', 'ELF', 'PAYC', 'DUOL', 'CAVA', 'ONON', 'BIRD',
-        'BROS', 'DKNG', 'DASH', 'SHOP', 'ROKU', 'TTD', 'SNAP', 'PINS', 'PLTR',
-        'SOFI', 'HOOD', 'COIN', 'UPST', 'AFRM', 'BILL', 'DDOG', 'NET', 'ZS', 'CRWD',
-        'SNOW', 'MDB', 'ESTC', 'OKTA', 'VEEV', 'ZM', 'DOCU', 'TWLO', 'PATH', 'APPN'
-    ]
+def get_growth_stocks(rotation_index=0, limit=None):
+    """
+    High-growth small/mid cap stocks (curated watchlist + user watchlist from TradingView)
     
-    # User's TradingView watchlist (Nov 2025)
-    user_watchlist = [
-        'UBER', 'TSLA', 'HSBC', 'SGOL', 'NFLX', 'JPM', 'NVDA', 'OKLO', 
-        'CLOV', 'GOOGL', 'MSFT', 'ASTS', 'GLXY', 'AMD', 'AMZN', 'MSTR', 
-        'ACHR', 'TCBP', 'MGTI', 'RXRX', 'SPCE', 'LU', 'SIG'
-    ]
+    Args:
+        rotation_index: Index for rotating through stock lists (0-4)
+        limit: Maximum number of stocks to return (None = all)
     
-    # Major market movers (mega-caps with momentum)
-    mega_cap_movers = [
-        'AAPL', 'META', 'NVDA', 'TSLA', 'GOOGL', 'MSFT', 'AMD', 'AMZN',
-        'AVGO', 'NFLX', 'ADBE', 'CRM', 'ORCL', 'NOW', 'ASML', 
-        'SHOP', 'SQ', 'PYPL', 'UBER', 'ABNB', 'RBLX', 'U'
-    ]
+    Returns:
+        List of stock tickers
+    """
+    # Define rotation groups for manageable scanning
+    rotation_groups = {
+        0: {  # High Priority Growth
+            'name': 'High Priority Growth',
+            'stocks': [
+                'PLTR', 'SOFI', 'HOOD', 'COIN', 'DKNG', 'SNOW', 'CRWD', 'DDOG', 
+                'NET', 'ZS', 'SHOP', 'DASH', 'UBER', 'ABNB', 'RBLX', 'PATH',
+                'BILL', 'UPST', 'AFRM', 'OKTA'
+            ]
+        },
+        1: {  # User Watchlist
+            'name': 'User TradingView Watchlist',
+            'stocks': [
+                'TSLA', 'NVDA', 'AMD', 'ASTS', 'OKLO', 'ACHR', 'GLXY', 
+                'MSTR', 'MGTI', 'RXRX', 'SPCE', 'TCBP', 'LU', 'SIG',
+                'CLOV', 'HSBC', 'JPM', 'GOOGL', 'MSFT', 'AMZN'
+            ]
+        },
+        2: {  # Consumer & Lifestyle
+            'name': 'Consumer & Lifestyle',
+            'stocks': [
+                'HIMS', 'CROX', 'ULTA', 'FIVE', 'ELF', 'CAVA', 'ONON', 
+                'BIRD', 'BROS', 'DUOL', 'PYPL', 'SQ', 'TTD', 'SNAP',
+                'PINS', 'ROKU', 'NFLX', 'DIS', 'SBUX', 'NKE'
+            ]
+        },
+        3: {  # Enterprise SaaS
+            'name': 'Enterprise SaaS',
+            'stocks': [
+                'CRM', 'NOW', 'VEEV', 'DOCU', 'TWLO', 'ZM', 'MDB', 
+                'ESTC', 'PAYC', 'ADBE', 'ORCL', 'WDAY', 'TEAM', 'ZI',
+                'FTNT', 'PANW', 'S', 'DOCN', 'CFLT', 'GTLB'
+            ]
+        },
+        4: {  # Mega Cap Movers
+            'name': 'Mega Cap Movers',
+            'stocks': [
+                'AAPL', 'MSFT', 'GOOGL', 'META', 'NVDA', 'TSLA', 'AMZN',
+                'AVGO', 'ASML', 'AMD', 'NFLX', 'ADBE', 'CRM', 'ORCL',
+                'UBER', 'ABNB', 'SHOP', 'PYPL', 'SQ', 'RBLX'
+            ]
+        }
+    }
     
-    # Combine and remove duplicates
-    return list(set(base + user_watchlist + mega_cap_movers))
+    # Get the rotation group
+    group_index = rotation_index % len(rotation_groups)
+    selected_group = rotation_groups[group_index]
+    stocks = selected_group['stocks']
+    
+    if limit:
+        stocks = stocks[:limit]
+    
+    print(f" [i] Selected rotation group {group_index}: {selected_group['name']}")
+    print(f" [i] Scanning {len(stocks)} stocks from this group")
+    
+    return stocks
 
 def get_value_stocks():
     """Value-oriented stocks for screening"""
@@ -1193,7 +1076,7 @@ def agent_mshgfn_timing(ticker, verbose=True):
 def agent_finrs_risk(verbose=True):
     """
     Macro risk overlay for position sizing.
-    Uses SPY trend, VIX level, and FRED economic data to determine market conditions.
+    Uses SPY trend and VIX level to determine market conditions.
     
     Returns: position_size (0.0 to 1.0)
     """
@@ -1222,42 +1105,19 @@ def agent_finrs_risk(verbose=True):
             print(f" [i] VIX: {vix:.1f}")
             print(f" [i] Trend: {'Bullish' if trend else 'Bearish'}")
         
-        # Get FRED economic data
-        economic_data = get_fred_economic_data(verbose=verbose)
-        macro_regime = 'UNKNOWN'
-        macro_risk = 0.0
-        
-        if economic_data:
-            macro_regime, macro_risk = analyze_macro_conditions(economic_data, verbose=verbose)
-        
-        # Base position size from technical factors
-        position_size = 1.0
-        
         if not trend:
             if verbose:
                 print(f" [!] BEAR MARKET DETECTED (SPY < {CONFIG['finrs']['ma_period']}SMA). HOLD CASH.")
             return 0.0
         
         if vix > CONFIG['finrs']['vix_high']:
-            position_size = 0.5
             if verbose:
                 print(f" [!] HIGH VOLATILITY (VIX > {CONFIG['finrs']['vix_high']}). Reducing Size to 50%.")
-        
-        # Adjust for macro risk
-        if economic_data:
-            if macro_regime == 'RECESSION' and macro_risk > 0.5:
-                position_size *= 0.5
-                if verbose:
-                    print(f" [!] RECESSION RISK DETECTED. Further reducing to {position_size*100:.0f}%.")
-            elif macro_regime == 'SLOWDOWN' and macro_risk > 0.3:
-                position_size *= 0.75
-                if verbose:
-                    print(f" [!] ECONOMIC SLOWDOWN. Reducing to {position_size*100:.0f}%.")
+            return 0.5
         
         if verbose:
-            print(f" [i] Final Position Size: {position_size*100:.0f}%")
-        
-        return position_size
+            print(" [i] Market Conditions Favorable. Full Size.")
+        return 1.0
         
     except Exception as e:
         if verbose:
@@ -1358,7 +1218,21 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
     
     # 0. Get Universe
     if universe is None:
-        universe = get_custom_universe(source)
+        # Apply stock limit if configured
+        max_stocks = CONFIG['scanner']['max_stocks_per_scan']
+        
+        if source == 'growth' and CONFIG['scanner']['rotation_enabled']:
+            # Use rotation system for growth stocks
+            import os
+            # Get rotation index from environment or default to 0
+            rotation_index = int(os.environ.get('STOCK_ROTATION_INDEX', '0'))
+            universe = get_growth_stocks(rotation_index=rotation_index, limit=max_stocks)
+        else:
+            universe = get_custom_universe(source)
+            if max_stocks and len(universe) > max_stocks:
+                print(f" [i] Limiting scan from {len(universe)} to {max_stocks} stocks")
+                universe = universe[:max_stocks]
+        
         print(f" [i] Using {source} universe: {len(universe)} stocks")
     else:
         print(f" [i] Using custom universe: {len(universe)} stocks")
