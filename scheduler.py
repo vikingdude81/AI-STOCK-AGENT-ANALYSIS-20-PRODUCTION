@@ -583,21 +583,31 @@ def daily_analysis_job():
     
     try:
         # Run analysis on growth universe
+        print("[1/4] Running stock analysis...")
         universe = get_growth_stocks()
         results = run_avengers_pipeline(universe=universe, save_results=True, verbose=False)
         
+        print(f"[2/4] Analysis complete - {len(results['buy_signals'])} buy signals found")
+        
         # Always send alerts for every scan
+        print("[3/4] Generating email content...")
         message = format_alert_message(results)
         html = format_html_alert(results)
         
         # Send via configured channels
+        print("[4/4] Sending email alerts...")
         if CONFIG['alerts']['email']['enabled']:
             buy_count = len(results['buy_signals'])
             if buy_count > 0:
                 subject = f"📊 Stock Alert: {buy_count} Buy Signal{'s' if buy_count != 1 else ''}"
             else:
                 subject = f"📊 Daily Stock Scan Complete - {len(results['watchlist'])} Watchlist Items"
+            
+            print(f"      Subject: {subject}")
+            print(f"      Recipient: {CONFIG['alerts']['email']['recipient_email']}")
             send_email_alert(subject, message, html)
+        else:
+            print("      Email alerts are DISABLED in config")
         
         if CONFIG['alerts']['slack']['enabled']:
             send_slack_alert(message)
@@ -605,10 +615,10 @@ def daily_analysis_job():
         if CONFIG['alerts']['discord']['enabled']:
             send_discord_alert(message)
         
-        print("[✓] Daily analysis complete")
+        print("\n[✓] Daily analysis complete - Check your email!")
         
     except Exception as e:
-        print(f"[✗] Daily analysis failed: {e}")
+        print(f"\n[✗] Daily analysis failed: {e}")
         import traceback
         traceback.print_exc()
 
