@@ -198,7 +198,7 @@ def generate_ai_insights(results):
 
 
 def format_alert_message(results):
-    """Format analysis results into alert message with AI insights"""
+    """Format analysis results into detailed alert message with AI insights"""
     buy_signals = results.get('buy_signals', [])
     watchlist = results.get('watchlist', [])
     rejected = results.get('rejected', [])
@@ -209,75 +209,175 @@ def format_alert_message(results):
     
     # Plain text message
     message = f"📊 AI STOCK ANALYSIS - DAILY REPORT\n"
-    message += f"{datetime.now().strftime('%A, %B %d, %Y at %H:%M')}\n"
+    message += f"{datetime.now().strftime('%A, %B %d, %Y at %I:%M %p EST')}\n"
     message += f"=" * 70 + "\n\n"
     
     # Market Overview
     message += f"🌐 MARKET REGIME: {market_status}\n"
-    message += f"   Position Sizing: {results.get('market_conditions', {}).get('position_size', 1.0) * 100:.0f}%\n\n"
+    message += f"   Position Sizing: {results.get('market_conditions', {}).get('position_size', 1.0) * 100:.0f}%\n"
+    if market_status == 'RISK_OFF':
+        message += f"   ⚠️  CAUTION: Market unfavorable - System in defensive mode\n"
+    elif market_status == 'REDUCED':
+        message += f"   ⚠️  ALERT: High volatility - Reduced positions\n"
+    else:
+        message += f"   ✅ FAVORABLE: Full allocation supported\n"
+    message += "\n"
     
-    # Buy Signals
+    # Buy Signals - DETAILED
     if buy_signals:
-        message += f"🎯 BUY SIGNALS ({len(buy_signals)}) - Ready for Allocation:\n"
-        message += "=" * 70 + "\n"
+        message += f"{'=' * 70}\n"
+        message += f"🎯 BUY SIGNALS ({len(buy_signals)}) - READY FOR ALLOCATION\n"
+        message += f"{'=' * 70}\n"
         for i, signal in enumerate(buy_signals, 1):
             ticker = signal['ticker']
             score = signal.get('technical_score', 0)
             sector = signal['screening_data'].get('sector', 'Unknown')
+            industry = signal['screening_data'].get('industry', 'Unknown')
             mcap = signal['screening_data'].get('market_cap', 0) / 1e9
-            ml_conf = signal['agents'].get('dynamic_ml', {}).get('confidence', 0) * 100
             
-            message += f"\n{i}. {ticker} ({sector})\n"
-            message += f"   • Market Cap: ${mcap:.1f}B\n"
-            message += f"   • Technical Score: {score}/3 agents\n"
-            message += f"   • ML Confidence: {ml_conf:.0f}%\n"
+            message += f"\n{i}. {ticker} - {sector} | {industry}\n"
+            message += f"   Market Cap: ${mcap:.1f}B\n"
+            message += f"   Technical Score: {score}/3 agents agreed\n"
+            message += f"   Position Size: {signal.get('position_size', 1.0) * 100:.0f}%\n\n"
             
-            # Add trend data
-            trend_data = signal.get('agents', {}).get('mshgfn', {}).get('trend_data', {})
-            if trend_data:
-                message += f"   • Returns: {trend_data.get('short_return', 0):+.1f}% (5d), "
-                message += f"{trend_data.get('mid_return', 0):+.1f}% (20d), "
-                message += f"{trend_data.get('long_return', 0):+.1f}% (60d)\n"
+            # Agent Breakdown
+            agents = signal.get('agents', {})
+            message += f"   AGENT CONSENSUS:\n"
+            
+            # MS-HGFN Timing
+            if agents.get('mshgfn', {}).get('pass'):
+                trend = agents['mshgfn'].get('trend_data', {})
+                message += f"   ✅ MS-HGFN Timing: STRONG\n"
+                message += f"      • Short (5d): {trend.get('short_return', 0):+.1f}%\n"
+                message += f"      • Mid (20d): {trend.get('mid_return', 0):+.1f}%\n"
+                message += f"      • Long (60d): {trend.get('long_return', 0):+.1f}%\n"
+                message += f"      • Trend Quality: {trend.get('trend_quality', 'UNKNOWN')}\n"
+                if trend.get('trend_accelerating'):
+                    message += f"      • 🚀 MOMENTUM ACCELERATING\n"
+            
+            # ML Confidence
+            ml_conf = agents.get('dynamic_ml', {}).get('confidence', 0) * 100
+            if agents.get('dynamic_ml', {}).get('pass'):
+                message += f"   ✅ ML Confidence: {ml_conf:.1f}%\n"
+            else:
+                message += f"   ℹ️  ML Confidence: {ml_conf:.1f}%\n"
+            
+            # Network Effect
+            if agents.get('magnet', {}).get('pass'):
+                cluster_ret = agents['magnet'].get('cluster_return', 0)
+                if cluster_ret != 0:
+                    message += f"   ✅ Network Effect: Peer group {cluster_ret:+.1f}%\n"
+            
+            # Value Metrics
+            value_data = agents.get('value_score', {}).get('metrics', {})
+            if value_data:
+                value_score = agents.get('value_score', {}).get('score', 0)
+                assessment = value_data.get('assessment', 'N/A')
+                message += f"   💰 Value Score: {value_score}/100 ({assessment})\n"
+                if value_data.get('fcf_yield'):
+                    message += f"      • FCF Yield: {value_data['fcf_yield']}\n"
+                if value_data.get('52w_position'):
+                    message += f"      • 52-Week Position: {value_data['52w_position']}\n"
+            
+            message += f"\n   💡 INSIGHT: Strong technical setup with multi-agent confirmation\n"
+            message += f"      → Ready for immediate allocation\n"
+            message += f"\n{'-' * 70}\n"
     else:
-        message += "🎯 BUY SIGNALS: None\n"
-        message += "   No stocks meet all criteria today.\n"
+        message += f"{'=' * 70}\n"
+        message += f"⚠️  NO BUY SIGNALS GENERATED\n"
+        message += f"{'=' * 70}\n"
+        message += f"   Market Sentiment: DEFENSIVE\n"
+        message += f"   → Risk management working as designed\n\n"
     
-    message += f"\n{'=' * 70}\n\n"
-    
-    # Watchlist highlights
+    # Watchlist - CATEGORIZED
     developing_trends = [w for w in watchlist if w.get('agents', {}).get('mshgfn', {}).get('trend_data', {}).get('trends_aligned', 0) == 2]
     strong_watch = [w for w in watchlist if w.get('technical_score', 0) >= 1]
     
-    message += f"📋 WATCHLIST SUMMARY:\n"
-    message += f"   Total: {len(watchlist)} stocks\n"
-    message += f"   Developing Trends (2/3 aligned): {len(developing_trends)}\n"
-    message += f"   Strong Watch (≥1 agent): {len(strong_watch)}\n\n"
+    if watchlist:
+        message += f"\n{'=' * 70}\n"
+        message += f"📋 WATCHLIST ({len(watchlist)} STOCKS)\n"
+        message += f"{'=' * 70}\n\n"
+        
+        if developing_trends:
+            message += f"⚡ DEVELOPING TRENDS ({len(developing_trends)} stocks) - HIGH PRIORITY:\n"
+            message += f"   (2/3 timeframes aligned - one flip away from buy signal)\n\n"
+            for stock in developing_trends[:10]:
+                ticker = stock['ticker']
+                score = stock.get('technical_score', 0)
+                agents = stock.get('agents', {})
+                trend = agents.get('mshgfn', {}).get('trend_data', {})
+                ml_conf = agents.get('dynamic_ml', {}).get('confidence', 0) * 100
+                
+                message += f"   • {ticker} ({score}/3): {trend.get('trend_quality', 'UNKNOWN')} trend\n"
+                message += f"     Returns: {trend.get('short_return', 0):+.1f}%/{trend.get('mid_return', 0):+.1f}%/{trend.get('long_return', 0):+.1f}%\n"
+                message += f"     ML: {ml_conf:.0f}% | Strength: {trend.get('trend_strength', 0):.1f}%\n"
+                if trend.get('trend_accelerating'):
+                    message += f"     🚀 Momentum accelerating\n"
+                message += "\n"
+        
+        if strong_watch:
+            message += f"\n🔸 STRONG WATCH ({len(strong_watch)} stocks):\n"
+            message += f"   (Close to buy signals)\n\n"
+            for stock in strong_watch[:10]:
+                ticker = stock['ticker']
+                score = stock.get('technical_score', 0)
+                agents = stock.get('agents', {})
+                trend = agents.get('mshgfn', {}).get('trend_data', {})
+                ml_conf = agents.get('dynamic_ml', {}).get('confidence', 0) * 100
+                
+                message += f"   • {ticker} ({score}/3): ML {ml_conf:.0f}%"
+                if trend:
+                    message += f", Mid-term: {trend.get('mid_return', 0):+.1f}%"
+                message += "\n"
     
-    if developing_trends:
-        message += "⚡ TOP DEVELOPING TRENDS (High Priority):\n"
-        top_5 = sorted(developing_trends, 
-                      key=lambda x: x.get('agents', {}).get('dynamic_ml', {}).get('confidence', 0),
-                      reverse=True)[:5]
-        for stock in top_5:
-            ticker = stock['ticker']
-            ml_conf = stock['agents'].get('dynamic_ml', {}).get('confidence', 0) * 100
-            trend_data = stock.get('agents', {}).get('mshgfn', {}).get('trend_data', {})
-            message += f"   • {ticker} - ML: {ml_conf:.0f}%, "
-            message += f"Returns: {trend_data.get('short_return', 0):+.1f}%/{trend_data.get('mid_return', 0):+.1f}%\n"
+    # Rejected Stocks
+    if rejected:
+        message += f"\n{'=' * 70}\n"
+        message += f"❌ REJECTED STOCKS ({len(rejected)})\n"
+        message += f"{'=' * 70}\n"
+        
+        rejection_reasons = {}
+        for r in rejected:
+            reason = r.get('rejection_reason', 'unknown')
+            if reason not in rejection_reasons:
+                rejection_reasons[reason] = []
+            rejection_reasons[reason].append(r)
+        
+        for reason, stocks in rejection_reasons.items():
+            message += f"\n🚫 {reason.upper().replace('_', ' ')} ({len(stocks)} stocks):\n"
+            for stock in stocks[:5]:
+                ticker = stock['ticker']
+                message += f"   • {ticker}"
+                if reason == 'network_confirmation':
+                    cluster_ret = stock.get('agents', {}).get('magnet', {}).get('cluster_return', 0)
+                    message += f" - Peer group declining ({cluster_ret:+.1f}%)"
+                message += "\n"
     
-    message += f"\n{'=' * 70}\n\n"
+    message += f"\n{'=' * 70}\n"
+    message += f"🤖 AI INSIGHTS & RECOMMENDATIONS\n"
+    message += f"{'=' * 70}\n\n"
     
     # AI Insights
-    message += "🤖 AI-POWERED INSIGHTS:\n"
+    message += "💡 KEY INSIGHTS:\n"
     for insight in insights:
         message += f"   {insight}\n"
     
-    message += f"\n💡 RECOMMENDATIONS:\n"
+    message += f"\n📋 ACTION ITEMS:\n"
     for i, rec in enumerate(recommendations, 1):
         message += f"   {i}. {rec}\n"
     
+    # Summary Stats
+    total_analyzed = len(buy_signals) + len(watchlist) + len(rejected)
     message += f"\n{'=' * 70}\n"
-    message += "\nThis analysis is generated by AI agents using quantitative methods.\n"
+    message += f"📊 SCAN STATISTICS\n"
+    message += f"{'=' * 70}\n"
+    message += f"   Total Analyzed: {total_analyzed}\n"
+    message += f"   Buy Signals: {len(buy_signals)} ({len(buy_signals)/total_analyzed*100 if total_analyzed > 0 else 0:.1f}%)\n"
+    message += f"   Watchlist: {len(watchlist)} ({len(watchlist)/total_analyzed*100 if total_analyzed > 0 else 0:.1f}%)\n"
+    message += f"   Rejected: {len(rejected)} ({len(rejected)/total_analyzed*100 if total_analyzed > 0 else 0:.1f}%)\n"
+    
+    message += f"\n{'=' * 70}\n"
+    message += "\n⚠️  DISCLAIMER: This analysis uses AI and quantitative methods.\n"
     message += "Always perform your own due diligence before trading.\n"
     
     return message
