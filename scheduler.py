@@ -756,6 +756,12 @@ def daily_analysis_job():
     print(f"Running Daily Analysis - {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     print('='*70)
     
+    # Check if it's a weekday (market open)
+    today = datetime.now()
+    is_weekday = today.weekday() < 5
+    print(f"[i] Today is: {today.strftime('%A, %B %d, %Y')}")
+    print(f"[i] Market expected to be: {'OPEN' if is_weekday else 'CLOSED (Weekend)'}")
+    
     try:
         # Run analysis on growth universe
         print("[1/4] Running stock analysis...")
@@ -773,14 +779,23 @@ def daily_analysis_job():
         print("[4/4] Sending email alerts...")
         if CONFIG['alerts']['email']['enabled']:
             buy_count = len(results['buy_signals'])
+            watch_count = len(results['watchlist'])
+            
             if buy_count > 0:
                 subject = f"📊 Stock Alert: {buy_count} Buy Signal{'s' if buy_count != 1 else ''}"
             else:
-                subject = f"📊 Daily Stock Scan Complete - {len(results['watchlist'])} Watchlist Items"
+                subject = f"📊 Daily Stock Scan - {watch_count} Watchlist | {len(results['rejected'])} Rejected"
             
+            print(f"      Email Status: ENABLED")
             print(f"      Subject: {subject}")
+            print(f"      Sender: {CONFIG['alerts']['email']['sender_email']}")
             print(f"      Recipient: {CONFIG['alerts']['email']['recipient_email']}")
+            print(f"      Buy Signals: {buy_count}")
+            print(f"      Watchlist: {watch_count}")
+            print(f"      Attempting to send...")
+            
             send_email_alert(subject, message, html)
+            print(f"      ✅ Email send command completed")
         else:
             print("      Email alerts are DISABLED in config")
         
