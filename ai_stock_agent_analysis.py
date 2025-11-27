@@ -21,7 +21,44 @@ CONFIG = {
     },
     'ricci': {
         'min_score': 0.6,               # Minimum correlation score
+        'max_peers': 5,                 # Maximum peers to return
+        'lookback': "6mo",              # Lookback period
+    },
+    'deltalag': {
+        'min_attention': 1.0,           # Minimum attention threshold
+        'max_lag': 5,                   # Maximum lag days to scan
+    },
+    'magnet': {
+        'bullish_threshold': 0.01,      # 1% cluster gain = bullish
+        'bearish_threshold': -0.01,     # 1% cluster loss = bearish
+    },
+    'mshgfn': {
+        'periods': [5, 20, 60],         # Multi-scale periods
+    },
+    'finrs': {
+        'vix_high': 25,                 # VIX threshold for reduced size
+        'ma_period': 200,               # SMA period for trend
+    },
+    'decision': {
+        'min_score': 2,                 # Minimum technical signals needed
+    },
+    'scanner': {
+        'rate_limit_delay': 2,          # Seconds between universe scans
+        'ml_n_estimators': 50,          # Random Forest trees (reduced for speed)
+    },
+    'coarse_grain': {
+        'n_sectors': 11,                # GICS sectors for coarse graining
+        'extreme_threshold': 0.3,       # Threshold for extreme correlation
+        'sector_momentum_weight': 0.4,  # Weight for sector-level signals
+        'stock_signal_weight': 0.7,     # Weight for stock-level signals
+        'sector_attention_threshold': 0.8,  # Attention threshold for sector lead-lag
+        'sector_max_lag': 3,            # Max lag days for sector-level analysis
+    }
+}
 
+# ==============================================================================
+# FINANCIAL MODELING PREP API INTEGRATION
+# ==============================================================================
 # Optional: Financial Modeling Prep API for better fundamental data
 # Get free API key at: https://site.financialmodelingprep.com/developer/docs/
 FMP_API_KEY = os.environ.get('FMP_API_KEY', '')  # Set this in Replit Secrets
@@ -71,42 +108,6 @@ def get_fmp_fundamentals(ticker):
         }
     except Exception as e:
         return None
-
-
-        'max_peers': 5,                 # Maximum peers to return
-        'lookback': "6mo",              # Lookback period
-    },
-    'deltalag': {
-        'min_attention': 1.0,           # Minimum attention threshold
-        'max_lag': 5,                   # Maximum lag days to scan
-    },
-    'magnet': {
-        'bullish_threshold': 0.01,      # 1% cluster gain = bullish
-        'bearish_threshold': -0.01,     # 1% cluster loss = bearish
-    },
-    'mshgfn': {
-        'periods': [5, 20, 60],         # Multi-scale periods
-    },
-    'finrs': {
-        'vix_high': 25,                 # VIX threshold for reduced size
-        'ma_period': 200,               # SMA period for trend
-    },
-    'decision': {
-        'min_score': 2,                 # Minimum technical signals needed
-    },
-    'scanner': {
-        'rate_limit_delay': 2,          # Seconds between universe scans
-        'ml_n_estimators': 50,          # Random Forest trees (reduced for speed)
-    },
-    'coarse_grain': {
-        'n_sectors': 11,                # GICS sectors for coarse graining
-        'extreme_threshold': 0.3,       # Threshold for extreme correlation
-        'sector_momentum_weight': 0.4,  # Weight for sector-level signals
-        'stock_signal_weight': 0.7,     # Weight for stock-level signals
-        'sector_attention_threshold': 0.8,  # Attention threshold for sector lead-lag
-        'sector_max_lag': 3,            # Max lag days for sector-level analysis
-    }
-}
 
 # ==============================================================================
 # RISK-ON / RISK-OFF SECTOR CLASSIFICATIONS (for Extreme Coarse Graining)
