@@ -26,12 +26,12 @@ CONFIG = {
     'alerts': {
         'enabled': True,
         'email': {
-            'enabled': False,  # Set to True to enable email alerts
+            'enabled': True,  # Enable email alerts
             'smtp_server': 'smtp.gmail.com',
             'smtp_port': 587,
-            'sender_email': 'your_email@gmail.com',
-            'sender_password': 'your_app_password',  # Use app-specific password
-            'recipient_email': 'your_email@gmail.com',
+            'sender_email': os.environ.get('EMAIL_SENDER', 'your_email@gmail.com'),
+            'sender_password': os.environ.get('EMAIL_PASSWORD', 'your_app_password'),
+            'recipient_email': os.environ.get('EMAIL_RECIPIENT', 'your_email@gmail.com'),
         },
         'slack': {
             'enabled': False,  # Set to True to enable Slack alerts
@@ -128,75 +128,347 @@ def send_discord_alert(message):
         print(f"[✗] Discord alert failed: {e}")
 
 
-def format_alert_message(results):
-    """Format analysis results into alert message"""
+def generate_ai_insights(results):
+    """Generate AI-powered insights and recommendations from analysis results"""
     buy_signals = results.get('buy_signals', [])
     watchlist = results.get('watchlist', [])
+    rejected = results.get('rejected', [])
     market_status = results.get('market_conditions', {}).get('status', 'UNKNOWN')
     
-    # Plain text message
-    message = f"📊 Stock Analysis Alert - {datetime.now().strftime('%Y-%m-%d %H:%M')}\n\n"
-    message += f"Market Status: {market_status}\n"
-    message += f"=" * 50 + "\n\n"
+    insights = []
+    recommendations = []
     
+    # Market regime analysis
+    if market_status == 'RISK_OFF':
+        insights.append("⚠️ DEFENSIVE MODE: Market conditions unfavorable - System holding cash")
+        recommendations.append("Wait for SPY to cross above 200-day MA before deploying capital")
+    elif market_status == 'REDUCED':
+        insights.append("⚠️ CAUTION: High volatility detected (VIX elevated)")
+        recommendations.append("Use 50% position sizing until VIX drops below 25")
+    
+    # Buy signal analysis
     if buy_signals:
-        message += f"🎯 BUY SIGNALS ({len(buy_signals)}):\n"
+        strong_buys = [s for s in buy_signals if s.get('technical_score', 0) == 3]
+        if strong_buys:
+            insights.append(f"🎯 STRONG CONVICTION: {len(strong_buys)} stock(s) with unanimous agent agreement")
+            recommendations.append(f"Priority allocation: {', '.join([s['ticker'] for s in strong_buys])}")
+        
+        # Sector concentration
+        sectors = {}
         for signal in buy_signals:
+            sector = signal['screening_data'].get('sector', 'Unknown')
+            sectors[sector] = sectors.get(sector, 0) + 1
+        
+        if len(sectors) == 1:
+            insights.append(f"📊 SECTOR CONCENTRATION: All signals from {list(sectors.keys())[0]}")
+            recommendations.append("Consider sector diversification to reduce concentration risk")
+    
+    # Watchlist analysis
+    developing_trends = [w for w in watchlist if w.get('agents', {}).get('mshgfn', {}).get('trend_data', {}).get('trends_aligned', 0) == 2]
+    if developing_trends:
+        insights.append(f"⚡ MOMENTUM BUILDING: {len(developing_trends)} stocks with 2/3 trends aligned")
+        top_developing = sorted(developing_trends, 
+                               key=lambda x: x.get('agents', {}).get('dynamic_ml', {}).get('confidence', 0),
+                               reverse=True)[:3]
+        recommendations.append(f"Monitor closely (closest to buy): {', '.join([s['ticker'] for s in top_developing])}")
+    
+    # Rejection analysis
+    if rejected:
+        rejection_reasons = {}
+        for r in rejected:
+            reason = r.get('rejection_reason', 'unknown')
+            rejection_reasons[reason] = rejection_reasons.get(reason, 0) + 1
+        
+        if rejection_reasons.get('network_confirmation', 0) > 3:
+            insights.append("🚫 SECTOR WEAKNESS: Multiple stocks rejected due to peer group decline")
+            recommendations.append("Avoid these sectors until peer momentum improves")
+    
+    # Overall market sentiment
+    total_analyzed = len(buy_signals) + len(watchlist) + len(rejected)
+    signal_rate = len(buy_signals) / total_analyzed * 100 if total_analyzed > 0 else 0
+    
+    if signal_rate > 15:
+        insights.append("🚀 BULLISH ENVIRONMENT: High signal generation rate")
+        recommendations.append("Market showing strength - favorable for aggressive deployment")
+    elif signal_rate < 5:
+        insights.append("🐻 BEARISH ENVIRONMENT: Low signal generation rate")
+        recommendations.append("Market showing weakness - maintain defensive posture")
+    
+    return insights, recommendations
+
+
+def format_alert_message(results):
+    """Format analysis results into alert message with AI insights"""
+    buy_signals = results.get('buy_signals', [])
+    watchlist = results.get('watchlist', [])
+    rejected = results.get('rejected', [])
+    market_status = results.get('market_conditions', {}).get('status', 'UNKNOWN')
+    
+    # Generate AI insights
+    insights, recommendations = generate_ai_insights(results)
+    
+    # Plain text message
+    message = f"📊 AI STOCK ANALYSIS - DAILY REPORT\n"
+    message += f"{datetime.now().strftime('%A, %B %d, %Y at %H:%M')}\n"
+    message += f"=" * 70 + "\n\n"
+    
+    # Market Overview
+    message += f"🌐 MARKET REGIME: {market_status}\n"
+    message += f"   Position Sizing: {results.get('market_conditions', {}).get('position_size', 1.0) * 100:.0f}%\n\n"
+    
+    # Buy Signals
+    if buy_signals:
+        message += f"🎯 BUY SIGNALS ({len(buy_signals)}) - Ready for Allocation:\n"
+        message += "=" * 70 + "\n"
+        for i, signal in enumerate(buy_signals, 1):
             ticker = signal['ticker']
             score = signal.get('technical_score', 0)
+            sector = signal['screening_data'].get('sector', 'Unknown')
             mcap = signal['screening_data'].get('market_cap', 0) / 1e9
-            message += f"  • {ticker} - Technical Score: {score}/3, MCap: ${mcap:.1f}B\n"
+            ml_conf = signal['agents'].get('dynamic_ml', {}).get('confidence', 0) * 100
+            
+            message += f"\n{i}. {ticker} ({sector})\n"
+            message += f"   • Market Cap: ${mcap:.1f}B\n"
+            message += f"   • Technical Score: {score}/3 agents\n"
+            message += f"   • ML Confidence: {ml_conf:.0f}%\n"
+            
+            # Add trend data
+            trend_data = signal.get('agents', {}).get('mshgfn', {}).get('trend_data', {})
+            if trend_data:
+                message += f"   • Returns: {trend_data.get('short_return', 0):+.1f}% (5d), "
+                message += f"{trend_data.get('mid_return', 0):+.1f}% (20d), "
+                message += f"{trend_data.get('long_return', 0):+.1f}% (60d)\n"
     else:
-        message += "No buy signals today.\n"
+        message += "🎯 BUY SIGNALS: None\n"
+        message += "   No stocks meet all criteria today.\n"
     
-    message += f"\n📋 Watchlist: {len(watchlist)} stocks\n"
+    message += f"\n{'=' * 70}\n\n"
     
-    # High-confidence watchlist stocks
+    # Watchlist highlights
+    developing_trends = [w for w in watchlist if w.get('agents', {}).get('mshgfn', {}).get('trend_data', {}).get('trends_aligned', 0) == 2]
     strong_watch = [w for w in watchlist if w.get('technical_score', 0) >= 1]
-    if strong_watch:
-        message += f"\n🔸 Strong Watch ({len(strong_watch)}):\n"
-        for stock in strong_watch[:5]:  # Top 5
+    
+    message += f"📋 WATCHLIST SUMMARY:\n"
+    message += f"   Total: {len(watchlist)} stocks\n"
+    message += f"   Developing Trends (2/3 aligned): {len(developing_trends)}\n"
+    message += f"   Strong Watch (≥1 agent): {len(strong_watch)}\n\n"
+    
+    if developing_trends:
+        message += "⚡ TOP DEVELOPING TRENDS (High Priority):\n"
+        top_5 = sorted(developing_trends, 
+                      key=lambda x: x.get('agents', {}).get('dynamic_ml', {}).get('confidence', 0),
+                      reverse=True)[:5]
+        for stock in top_5:
             ticker = stock['ticker']
             ml_conf = stock['agents'].get('dynamic_ml', {}).get('confidence', 0) * 100
-            message += f"  • {ticker} - ML Confidence: {ml_conf:.0f}%\n"
+            trend_data = stock.get('agents', {}).get('mshgfn', {}).get('trend_data', {})
+            message += f"   • {ticker} - ML: {ml_conf:.0f}%, "
+            message += f"Returns: {trend_data.get('short_return', 0):+.1f}%/{trend_data.get('mid_return', 0):+.1f}%\n"
+    
+    message += f"\n{'=' * 70}\n\n"
+    
+    # AI Insights
+    message += "🤖 AI-POWERED INSIGHTS:\n"
+    for insight in insights:
+        message += f"   {insight}\n"
+    
+    message += f"\n💡 RECOMMENDATIONS:\n"
+    for i, rec in enumerate(recommendations, 1):
+        message += f"   {i}. {rec}\n"
+    
+    message += f"\n{'=' * 70}\n"
+    message += "\nThis analysis is generated by AI agents using quantitative methods.\n"
+    message += "Always perform your own due diligence before trading.\n"
     
     return message
 
 
 def format_html_alert(results):
-    """Format analysis results into HTML email"""
+    """Format analysis results into professional HTML email"""
     buy_signals = results.get('buy_signals', [])
+    watchlist = results.get('watchlist', [])
     market_status = results.get('market_conditions', {}).get('status', 'UNKNOWN')
+    position_size = results.get('market_conditions', {}).get('position_size', 1.0)
+    
+    # Generate AI insights
+    insights, recommendations = generate_ai_insights(results)
+    
+    # Status colors
+    status_colors = {
+        'FULL': '#27ae60',
+        'REDUCED': '#f39c12',
+        'RISK_OFF': '#e74c3c'
+    }
+    status_color = status_colors.get(market_status, '#95a5a6')
     
     html = f"""
     <html>
     <head>
         <style>
-            body {{ font-family: Arial, sans-serif; }}
-            .header {{ background-color: #2c3e50; color: white; padding: 20px; }}
-            .signal {{ background-color: #27ae60; color: white; padding: 10px; margin: 10px 0; }}
-            .watchlist {{ background-color: #3498db; color: white; padding: 10px; margin: 10px 0; }}
-            .market-status {{ font-size: 18px; font-weight: bold; }}
+            body {{ 
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+                line-height: 1.6;
+                color: #333;
+                max-width: 800px;
+                margin: 0 auto;
+                padding: 20px;
+            }}
+            .header {{ 
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                color: white;
+                padding: 30px;
+                border-radius: 10px;
+                margin-bottom: 20px;
+            }}
+            .market-status {{ 
+                background-color: {status_color};
+                color: white;
+                padding: 15px;
+                border-radius: 8px;
+                margin: 20px 0;
+            }}
+            .section {{ 
+                background-color: #f8f9fa;
+                padding: 20px;
+                border-radius: 8px;
+                margin: 15px 0;
+            }}
+            .buy-signal {{ 
+                background-color: #d4edda;
+                border-left: 4px solid #28a745;
+                padding: 15px;
+                margin: 10px 0;
+                border-radius: 5px;
+            }}
+            .watchlist-item {{ 
+                background-color: #fff3cd;
+                border-left: 4px solid #ffc107;
+                padding: 12px;
+                margin: 8px 0;
+                border-radius: 5px;
+            }}
+            .insight {{ 
+                background-color: #e7f3ff;
+                border-left: 4px solid #2196F3;
+                padding: 12px;
+                margin: 8px 0;
+                border-radius: 5px;
+            }}
+            .recommendation {{ 
+                background-color: #f0f0f0;
+                padding: 10px;
+                margin: 8px 0;
+                border-radius: 5px;
+            }}
+            h3 {{ color: #2c3e50; margin-top: 25px; }}
+            .metric {{ display: inline-block; margin: 0 15px; }}
+            .footer {{ 
+                margin-top: 30px;
+                padding: 20px;
+                background-color: #f8f9fa;
+                border-radius: 8px;
+                font-size: 12px;
+                color: #666;
+            }}
         </style>
     </head>
     <body>
         <div class="header">
-            <h2>📊 AI Stock Agent Analysis</h2>
-            <p>{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</p>
-            <p class="market-status">Market Status: {market_status}</p>
+            <h1 style="margin: 0;">📊 AI Stock Analysis - Daily Report</h1>
+            <p style="margin: 10px 0 0 0; opacity: 0.9;">
+                {datetime.now().strftime('%A, %B %d, %Y at %I:%M %p')}
+            </p>
+        </div>
+        
+        <div class="market-status">
+            <strong>Market Regime:</strong> {market_status}<br>
+            <strong>Position Sizing:</strong> {position_size * 100:.0f}%
         </div>
     """
     
+    # Buy Signals
     if buy_signals:
-        html += f"<h3>🎯 Buy Signals ({len(buy_signals)})</h3>"
+        html += f'<div class="section"><h3>🎯 Buy Signals ({len(buy_signals)})</h3>'
         for signal in buy_signals:
             ticker = signal['ticker']
             score = signal.get('technical_score', 0)
-            html += f'<div class="signal">✓ {ticker} - Technical Score: {score}/3</div>'
+            sector = signal['screening_data'].get('sector', 'Unknown')
+            mcap = signal['screening_data'].get('market_cap', 0) / 1e9
+            ml_conf = signal['agents'].get('dynamic_ml', {}).get('confidence', 0) * 100
+            
+            trend_data = signal.get('agents', {}).get('mshgfn', {}).get('trend_data', {})
+            
+            html += f'''
+            <div class="buy-signal">
+                <strong style="font-size: 18px;">{ticker}</strong> ({sector})<br>
+                <div class="metric">Market Cap: ${mcap:.1f}B</div>
+                <div class="metric">Technical Score: {score}/3</div>
+                <div class="metric">ML Confidence: {ml_conf:.0f}%</div><br>
+                <small>Returns: {trend_data.get('short_return', 0):+.1f}% (5d), 
+                {trend_data.get('mid_return', 0):+.1f}% (20d), 
+                {trend_data.get('long_return', 0):+.1f}% (60d)</small>
+            </div>
+            '''
+        html += '</div>'
     else:
-        html += "<p>No buy signals today.</p>"
+        html += '<div class="section"><h3>🎯 Buy Signals</h3><p>No stocks meet all criteria today.</p></div>'
     
-    html += "</body></html>"
+    # Watchlist
+    developing_trends = [w for w in watchlist if w.get('agents', {}).get('mshgfn', {}).get('trend_data', {}).get('trends_aligned', 0) == 2]
+    
+    html += f'''
+    <div class="section">
+        <h3>📋 Watchlist Summary</h3>
+        <p>
+            <strong>Total:</strong> {len(watchlist)} stocks | 
+            <strong>Developing Trends:</strong> {len(developing_trends)} | 
+            <strong>High Priority Monitors</strong>
+        </p>
+    '''
+    
+    if developing_trends:
+        html += '<h4>⚡ Top Developing Trends</h4>'
+        top_5 = sorted(developing_trends, 
+                      key=lambda x: x.get('agents', {}).get('dynamic_ml', {}).get('confidence', 0),
+                      reverse=True)[:5]
+        for stock in top_5:
+            ticker = stock['ticker']
+            ml_conf = stock['agents'].get('dynamic_ml', {}).get('confidence', 0) * 100
+            trend_data = stock.get('agents', {}).get('mshgfn', {}).get('trend_data', {})
+            
+            html += f'''
+            <div class="watchlist-item">
+                <strong>{ticker}</strong> - ML Confidence: {ml_conf:.0f}%<br>
+                <small>One trend flip away from buy signal | 
+                Returns: {trend_data.get('short_return', 0):+.1f}%/{trend_data.get('mid_return', 0):+.1f}%</small>
+            </div>
+            '''
+    
+    html += '</div>'
+    
+    # AI Insights
+    html += '<div class="section"><h3>🤖 AI-Powered Insights</h3>'
+    for insight in insights:
+        html += f'<div class="insight">{insight}</div>'
+    html += '</div>'
+    
+    # Recommendations
+    html += '<div class="section"><h3>💡 Recommendations</h3>'
+    for i, rec in enumerate(recommendations, 1):
+        html += f'<div class="recommendation"><strong>{i}.</strong> {rec}</div>'
+    html += '</div>'
+    
+    # Footer
+    html += '''
+        <div class="footer">
+            <p><strong>Disclaimer:</strong> This analysis is generated by AI agents using quantitative methods 
+            based on academic research. Always perform your own due diligence before making investment decisions.</p>
+            <p>Powered by 8-Agent Quantitative Analysis Pipeline | Replit AI Stock Agent</p>
+        </div>
+    </body>
+    </html>
+    '''
+    
     return html
 
 
