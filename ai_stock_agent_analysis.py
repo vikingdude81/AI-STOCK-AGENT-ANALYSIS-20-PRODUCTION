@@ -57,11 +57,15 @@ CONFIG = {
 }
 
 # ==============================================================================
-# FINANCIAL MODELING PREP API INTEGRATION
+# EXTERNAL API INTEGRATION
 # ==============================================================================
-# Optional: Financial Modeling Prep API for better fundamental data
+# Financial Modeling Prep API for better fundamental data
 # Get free API key at: https://site.financialmodelingprep.com/developer/docs/
 FMP_API_KEY = os.environ.get('FMP_API_KEY', '')  # Set this in Replit Secrets
+
+# FRED (Federal Reserve Economic Data) API for macro indicators
+# Get free API key at: https://fredaccount.stlouisfed.org/apikeys
+FRED_API_KEY = os.environ.get('FRED_API_KEY', '')  # Set this in Replit Secrets
 
 def get_fmp_fundamentals(ticker):
     """
@@ -108,6 +112,162 @@ def get_fmp_fundamentals(ticker):
         }
     except Exception as e:
         return None
+
+
+def get_fred_economic_data(verbose=True):
+    """
+    Fetch key economic indicators from FRED API.
+    Requires FRED_API_KEY environment variable.
+    
+    Returns: dict with economic indicators
+    """
+    if not FRED_API_KEY:
+        if verbose:
+            print(" [i] TIP: Set FRED_API_KEY in Secrets for economic data (free at stlouisfed.org)")
+        return None
+    
+    try:
+        import requests
+        from datetime import datetime, timedelta
+        
+        # Key economic indicators
+        indicators = {
+            'GDP': 'GDP',                    # Real GDP
+            'UNRATE': 'unemployment',         # Unemployment Rate
+            'CPIAUCSL': 'inflation',          # Consumer Price Index
+            'FEDFUNDS': 'fed_funds_rate',     # Federal Funds Rate
+            'DGS10': 'treasury_10y',          # 10-Year Treasury Rate
+            'T10Y2Y': 'yield_curve',          # 10Y-2Y Treasury Spread
+            'DCOILWTICO': 'oil_price',        # WTI Crude Oil Price
+            'DEXUSEU': 'dollar_euro',         # US Dollar vs Euro
+            'UMCSENT': 'consumer_sentiment',  # U. of Michigan Consumer Sentiment
+            'ICSA': 'unemployment_claims',    # Initial Jobless Claims
+        }
+        
+        base_url = "https://api.stlouisfed.org/fred/series/observations"
+        
+        # Get last 3 months of data for each indicator
+        end_date = datetime.now().strftime('%Y-%m-%d')
+        start_date = (datetime.now() - timedelta(days=90)).strftime('%Y-%m-%d')
+        
+        economic_data = {
+            'timestamp': datetime.now().isoformat(),
+            'indicators': {}
+        }
+        
+        for series_id, name in indicators.items():
+            try:
+                params = {
+                    'series_id': series_id,
+                    'api_key': FRED_API_KEY,
+                    'file_type': 'json',
+                    'observation_start': start_date,
+                    'observation_end': end_date,
+                    'sort_order': 'desc',
+                    'limit': 1
+                }
+                
+                response = requests.get(base_url, params=params, timeout=5)
+                
+                if response.status_code == 200:
+                    data = response.json()
+                    if 'observations' in data and data['observations']:
+                        latest = data['observations'][0]
+                        value = latest.get('value', '.')
+                        if value != '.':
+                            economic_data['indicators'][name] = {
+                                'value': float(value),
+                                'date': latest.get('date'),
+                                'series_id': series_id
+                            }
+            except Exception:
+                continue
+        
+        if verbose and economic_data['indicators']:
+            print(f" [i] FRED Economic Data Retrieved:")
+            for name, data in economic_data['indicators'].items():
+                print(f"     • {name}: {data['value']:.2f} (as of {data['date']})")
+        
+        return economic_data
+        
+    except Exception as e:
+        if verbose:
+            print(f" [!] Error fetching FRED data: {e}")
+        return None
+
+
+def analyze_macro_conditions(economic_data, verbose=True):
+    """
+    Analyze macro economic conditions for market regime.
+    Returns: (regime: str, risk_score: float)
+    
+    Regimes: 'EXPANSION', 'SLOWDOWN', 'RECESSION', 'RECOVERY'
+    Risk Score: 0.0 (safe) to 1.0 (dangerous)
+    """
+    if not economic_data or not economic_data.get('indicators'):
+        return 'UNKNOWN', 0.5
+    
+    indicators = economic_data['indicators']
+    risk_factors = []
+    
+    # 1. Yield Curve Inversion (recession predictor)
+    if 'yield_curve' in indicators:
+        yield_curve = indicators['yield_curve']['value']
+        if yield_curve < 0:
+            risk_factors.append(('Inverted Yield Curve', 0.3))
+        elif yield_curve < 0.25:
+            risk_factors.append(('Flattening Yield Curve', 0.15))
+    
+    # 2. Unemployment Trend
+    if 'unemployment' in indicators:
+        unemployment = indicators['unemployment']['value']
+        if unemployment > 5.0:
+            risk_factors.append(('Elevated Unemployment', 0.2))
+        elif unemployment > 4.0:
+            risk_factors.append(('Rising Unemployment', 0.1))
+    
+    # 3. Fed Funds Rate (restrictive policy)
+    if 'fed_funds_rate' in indicators:
+        fed_rate = indicators['fed_funds_rate']['value']
+        if fed_rate > 5.0:
+            risk_factors.append(('Restrictive Fed Policy', 0.15))
+        elif fed_rate > 4.0:
+            risk_factors.append(('Tight Monetary Policy', 0.1))
+    
+    # 4. Inflation
+    if 'inflation' in indicators and 'inflation' in economic_data.get('indicators', {}):
+        # This would need YoY calculation, simplified here
+        pass
+    
+    # 5. Consumer Sentiment
+    if 'consumer_sentiment' in indicators:
+        sentiment = indicators['consumer_sentiment']['value']
+        if sentiment < 60:
+            risk_factors.append(('Weak Consumer Sentiment', 0.15))
+        elif sentiment < 70:
+            risk_factors.append(('Declining Sentiment', 0.1))
+    
+    # Calculate total risk score
+    risk_score = min(sum(score for _, score in risk_factors), 1.0)
+    
+    # Determine regime
+    if risk_score < 0.2:
+        regime = 'EXPANSION'
+    elif risk_score < 0.4:
+        regime = 'SLOWDOWN'
+    elif risk_score < 0.6:
+        regime = 'RECOVERY'
+    else:
+        regime = 'RECESSION'
+    
+    if verbose:
+        print(f"\n [i] MACRO REGIME: {regime} (Risk Score: {risk_score:.2f})")
+        if risk_factors:
+            print(f" [!] Risk Factors:")
+            for factor, score in risk_factors:
+                print(f"     • {factor} (+{score:.2f})")
+    
+    return regime, risk_score
 
 # ==============================================================================
 # RISK-ON / RISK-OFF SECTOR CLASSIFICATIONS (for Extreme Coarse Graining)
@@ -1033,7 +1193,7 @@ def agent_mshgfn_timing(ticker, verbose=True):
 def agent_finrs_risk(verbose=True):
     """
     Macro risk overlay for position sizing.
-    Uses SPY trend and VIX level to determine market conditions.
+    Uses SPY trend, VIX level, and FRED economic data to determine market conditions.
     
     Returns: position_size (0.0 to 1.0)
     """
@@ -1062,19 +1222,42 @@ def agent_finrs_risk(verbose=True):
             print(f" [i] VIX: {vix:.1f}")
             print(f" [i] Trend: {'Bullish' if trend else 'Bearish'}")
         
+        # Get FRED economic data
+        economic_data = get_fred_economic_data(verbose=verbose)
+        macro_regime = 'UNKNOWN'
+        macro_risk = 0.0
+        
+        if economic_data:
+            macro_regime, macro_risk = analyze_macro_conditions(economic_data, verbose=verbose)
+        
+        # Base position size from technical factors
+        position_size = 1.0
+        
         if not trend:
             if verbose:
                 print(f" [!] BEAR MARKET DETECTED (SPY < {CONFIG['finrs']['ma_period']}SMA). HOLD CASH.")
             return 0.0
         
         if vix > CONFIG['finrs']['vix_high']:
+            position_size = 0.5
             if verbose:
                 print(f" [!] HIGH VOLATILITY (VIX > {CONFIG['finrs']['vix_high']}). Reducing Size to 50%.")
-            return 0.5
+        
+        # Adjust for macro risk
+        if economic_data:
+            if macro_regime == 'RECESSION' and macro_risk > 0.5:
+                position_size *= 0.5
+                if verbose:
+                    print(f" [!] RECESSION RISK DETECTED. Further reducing to {position_size*100:.0f}%.")
+            elif macro_regime == 'SLOWDOWN' and macro_risk > 0.3:
+                position_size *= 0.75
+                if verbose:
+                    print(f" [!] ECONOMIC SLOWDOWN. Reducing to {position_size*100:.0f}%.")
         
         if verbose:
-            print(" [i] Market Conditions Favorable. Full Size.")
-        return 1.0
+            print(f" [i] Final Position Size: {position_size*100:.0f}%")
+        
+        return position_size
         
     except Exception as e:
         if verbose:
