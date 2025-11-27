@@ -486,21 +486,24 @@ def daily_analysis_job():
         universe = get_growth_stocks()
         results = run_avengers_pipeline(universe=universe, save_results=True, verbose=False)
         
-        # Send alerts if there are buy signals
-        if results['buy_signals'] or len(results['watchlist']) > 0:
-            message = format_alert_message(results)
-            html = format_html_alert(results)
-            
-            # Send via configured channels
-            if CONFIG['alerts']['email']['enabled']:
-                subject = f"📊 Stock Alert: {len(results['buy_signals'])} Buy Signals"
-                send_email_alert(subject, message, html)
-            
-            if CONFIG['alerts']['slack']['enabled']:
-                send_slack_alert(message)
-            
-            if CONFIG['alerts']['discord']['enabled']:
-                send_discord_alert(message)
+        # Always send alerts for every scan
+        message = format_alert_message(results)
+        html = format_html_alert(results)
+        
+        # Send via configured channels
+        if CONFIG['alerts']['email']['enabled']:
+            buy_count = len(results['buy_signals'])
+            if buy_count > 0:
+                subject = f"📊 Stock Alert: {buy_count} Buy Signal{'s' if buy_count != 1 else ''}"
+            else:
+                subject = f"📊 Daily Stock Scan Complete - {len(results['watchlist'])} Watchlist Items"
+            send_email_alert(subject, message, html)
+        
+        if CONFIG['alerts']['slack']['enabled']:
+            send_slack_alert(message)
+        
+        if CONFIG['alerts']['discord']['enabled']:
+            send_discord_alert(message)
         
         print("[✓] Daily analysis complete")
         
