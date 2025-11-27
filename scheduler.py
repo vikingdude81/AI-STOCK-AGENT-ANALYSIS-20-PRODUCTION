@@ -384,9 +384,10 @@ def format_alert_message(results):
 
 
 def format_html_alert(results):
-    """Format analysis results into professional HTML email"""
+    """Format analysis results into professional HTML email with complete details"""
     buy_signals = results.get('buy_signals', [])
     watchlist = results.get('watchlist', [])
+    rejected = results.get('rejected', [])
     market_status = results.get('market_conditions', {}).get('status', 'UNKNOWN')
     position_size = results.get('market_conditions', {}).get('position_size', 1.0)
     
@@ -409,9 +410,10 @@ def format_html_alert(results):
                 font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
                 line-height: 1.6;
                 color: #333;
-                max-width: 800px;
+                max-width: 900px;
                 margin: 0 auto;
                 padding: 20px;
+                background-color: #f5f5f5;
             }}
             .header {{ 
                 background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -419,6 +421,7 @@ def format_html_alert(results):
                 padding: 30px;
                 border-radius: 10px;
                 margin-bottom: 20px;
+                box-shadow: 0 4px 6px rgba(0,0,0,0.1);
             }}
             .market-status {{ 
                 background-color: {status_color};
@@ -426,12 +429,14 @@ def format_html_alert(results):
                 padding: 15px;
                 border-radius: 8px;
                 margin: 20px 0;
+                box-shadow: 0 2px 4px rgba(0,0,0,0.1);
             }}
             .section {{ 
-                background-color: #f8f9fa;
+                background-color: white;
                 padding: 20px;
                 border-radius: 8px;
                 margin: 15px 0;
+                box-shadow: 0 2px 4px rgba(0,0,0,0.05);
             }}
             .buy-signal {{ 
                 background-color: #d4edda;
@@ -440,12 +445,31 @@ def format_html_alert(results):
                 margin: 10px 0;
                 border-radius: 5px;
             }}
+            .agent-detail {{
+                background-color: #f8f9fa;
+                padding: 10px;
+                margin: 8px 0;
+                border-radius: 4px;
+                font-size: 13px;
+            }}
+            .watchlist-category {{
+                margin: 20px 0;
+            }}
             .watchlist-item {{ 
                 background-color: #fff3cd;
                 border-left: 4px solid #ffc107;
                 padding: 12px;
                 margin: 8px 0;
                 border-radius: 5px;
+                font-size: 14px;
+            }}
+            .rejected-item {{
+                background-color: #f8d7da;
+                border-left: 4px solid #dc3545;
+                padding: 12px;
+                margin: 8px 0;
+                border-radius: 5px;
+                font-size: 14px;
             }}
             .insight {{ 
                 background-color: #e7f3ff;
@@ -460,15 +484,39 @@ def format_html_alert(results):
                 margin: 8px 0;
                 border-radius: 5px;
             }}
-            h3 {{ color: #2c3e50; margin-top: 25px; }}
-            .metric {{ display: inline-block; margin: 0 15px; }}
+            h3 {{ color: #2c3e50; margin-top: 25px; border-bottom: 2px solid #eee; padding-bottom: 10px; }}
+            h4 {{ color: #34495e; margin-top: 15px; }}
+            .metric {{ display: inline-block; margin: 5px 10px; }}
+            .stats-grid {{
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+                gap: 15px;
+                margin: 15px 0;
+            }}
+            .stat-box {{
+                background: #f8f9fa;
+                padding: 15px;
+                border-radius: 6px;
+                text-align: center;
+            }}
+            .stat-value {{
+                font-size: 24px;
+                font-weight: bold;
+                color: #667eea;
+            }}
+            .stat-label {{
+                font-size: 12px;
+                color: #666;
+                text-transform: uppercase;
+            }}
             .footer {{ 
                 margin-top: 30px;
                 padding: 20px;
-                background-color: #f8f9fa;
+                background-color: white;
                 border-radius: 8px;
                 font-size: 12px;
                 color: #666;
+                box-shadow: 0 2px 4px rgba(0,0,0,0.05);
             }}
         </style>
     </head>
@@ -476,93 +524,205 @@ def format_html_alert(results):
         <div class="header">
             <h1 style="margin: 0;">📊 AI Stock Analysis - Daily Report</h1>
             <p style="margin: 10px 0 0 0; opacity: 0.9;">
-                {datetime.now().strftime('%A, %B %d, %Y at %I:%M %p')}
+                {datetime.now().strftime('%A, %B %d, %Y at %I:%M %p EST')}
             </p>
         </div>
         
         <div class="market-status">
-            <strong>Market Regime:</strong> {market_status}<br>
+            <strong>🌐 Market Regime:</strong> {market_status}<br>
             <strong>Position Sizing:</strong> {position_size * 100:.0f}%
+        </div>
+        
+        <div class="stats-grid">
+            <div class="stat-box">
+                <div class="stat-value">{len(buy_signals)}</div>
+                <div class="stat-label">Buy Signals</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value">{len(watchlist)}</div>
+                <div class="stat-label">Watchlist</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value">{len(rejected)}</div>
+                <div class="stat-label">Rejected</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value">{len(buy_signals) + len(watchlist) + len(rejected)}</div>
+                <div class="stat-label">Total Scanned</div>
+            </div>
         </div>
     """
     
-    # Buy Signals
+    # Buy Signals - DETAILED
     if buy_signals:
-        html += f'<div class="section"><h3>🎯 Buy Signals ({len(buy_signals)})</h3>'
-        for signal in buy_signals:
+        html += f'<div class="section"><h3>🎯 BUY SIGNALS ({len(buy_signals)}) - READY FOR ALLOCATION</h3>'
+        for i, signal in enumerate(buy_signals, 1):
             ticker = signal['ticker']
             score = signal.get('technical_score', 0)
             sector = signal['screening_data'].get('sector', 'Unknown')
+            industry = signal['screening_data'].get('industry', 'Unknown')
             mcap = signal['screening_data'].get('market_cap', 0) / 1e9
-            ml_conf = signal['agents'].get('dynamic_ml', {}).get('confidence', 0) * 100
-            
-            trend_data = signal.get('agents', {}).get('mshgfn', {}).get('trend_data', {})
             
             html += f'''
             <div class="buy-signal">
-                <strong style="font-size: 18px;">{ticker}</strong> ({sector})<br>
-                <div class="metric">Market Cap: ${mcap:.1f}B</div>
-                <div class="metric">Technical Score: {score}/3</div>
-                <div class="metric">ML Confidence: {ml_conf:.0f}%</div><br>
-                <small>Returns: {trend_data.get('short_return', 0):+.1f}% (5d), 
-                {trend_data.get('mid_return', 0):+.1f}% (20d), 
-                {trend_data.get('long_return', 0):+.1f}% (60d)</small>
-            </div>
+                <h4>{i}. {ticker} - {sector} | {industry}</h4>
+                <div class="metric"><strong>Market Cap:</strong> ${mcap:.1f}B</div>
+                <div class="metric"><strong>Technical Score:</strong> {score}/3 agents</div>
+                <div class="metric"><strong>Position Size:</strong> {signal.get('position_size', 1.0) * 100:.0f}%</div>
             '''
-        html += '</div>'
-    else:
-        html += '<div class="section"><h3>🎯 Buy Signals</h3><p>No stocks meet all criteria today.</p></div>'
-    
-    # Watchlist
-    developing_trends = [w for w in watchlist if w.get('agents', {}).get('mshgfn', {}).get('trend_data', {}).get('trends_aligned', 0) == 2]
-    
-    html += f'''
-    <div class="section">
-        <h3>📋 Watchlist Summary</h3>
-        <p>
-            <strong>Total:</strong> {len(watchlist)} stocks | 
-            <strong>Developing Trends:</strong> {len(developing_trends)} | 
-            <strong>High Priority Monitors</strong>
-        </p>
-    '''
-    
-    if developing_trends:
-        html += '<h4>⚡ Top Developing Trends</h4>'
-        top_5 = sorted(developing_trends, 
-                      key=lambda x: x.get('agents', {}).get('dynamic_ml', {}).get('confidence', 0),
-                      reverse=True)[:5]
-        for stock in top_5:
-            ticker = stock['ticker']
-            ml_conf = stock['agents'].get('dynamic_ml', {}).get('confidence', 0) * 100
-            trend_data = stock.get('agents', {}).get('mshgfn', {}).get('trend_data', {})
             
-            html += f'''
-            <div class="watchlist-item">
-                <strong>{ticker}</strong> - ML Confidence: {ml_conf:.0f}%<br>
-                <small>One trend flip away from buy signal | 
-                Returns: {trend_data.get('short_return', 0):+.1f}%/{trend_data.get('mid_return', 0):+.1f}%</small>
-            </div>
-            '''
+            # Agent Breakdown
+            agents = signal.get('agents', {})
+            html += '<div class="agent-detail"><strong>AGENT CONSENSUS:</strong><br>'
+            
+            # MS-HGFN Timing
+            if agents.get('mshgfn', {}).get('pass'):
+                trend = agents['mshgfn'].get('trend_data', {})
+                html += f'''
+                <div style="margin: 8px 0;">
+                ✅ <strong>MS-HGFN Timing: STRONG</strong><br>
+                &nbsp;&nbsp;&nbsp;&nbsp;• Short (5d): {trend.get('short_return', 0):+.1f}%<br>
+                &nbsp;&nbsp;&nbsp;&nbsp;• Mid (20d): {trend.get('mid_return', 0):+.1f}%<br>
+                &nbsp;&nbsp;&nbsp;&nbsp;• Long (60d): {trend.get('long_return', 0):+.1f}%<br>
+                &nbsp;&nbsp;&nbsp;&nbsp;• Trend Quality: {trend.get('trend_quality', 'UNKNOWN')}
+                '''
+                if trend.get('trend_accelerating'):
+                    html += '<br>&nbsp;&nbsp;&nbsp;&nbsp;• 🚀 MOMENTUM ACCELERATING'
+                html += '</div>'
+            
+            # ML Confidence
+            ml_conf = agents.get('dynamic_ml', {}).get('confidence', 0) * 100
+            ml_pass = agents.get('dynamic_ml', {}).get('pass')
+            html += f'<div style="margin: 8px 0;">{"✅" if ml_pass else "ℹ️"} <strong>ML Confidence:</strong> {ml_conf:.1f}%</div>'
+            
+            # Network Effect
+            if agents.get('magnet', {}).get('pass'):
+                cluster_ret = agents['magnet'].get('cluster_return', 0)
+                if cluster_ret != 0:
+                    html += f'<div style="margin: 8px 0;">✅ <strong>Network Effect:</strong> Peer group {cluster_ret:+.1f}%</div>'
+            
+            # Value Metrics
+            value_data = agents.get('value_score', {}).get('metrics', {})
+            if value_data:
+                value_score = agents.get('value_score', {}).get('score', 0)
+                assessment = value_data.get('assessment', 'N/A')
+                html += f'<div style="margin: 8px 0;">💰 <strong>Value Score:</strong> {value_score}/100 ({assessment})'
+                if value_data.get('fcf_yield'):
+                    html += f'<br>&nbsp;&nbsp;&nbsp;&nbsp;• FCF Yield: {value_data["fcf_yield"]}'
+                if value_data.get('52w_position'):
+                    html += f'<br>&nbsp;&nbsp;&nbsp;&nbsp;• 52-Week Position: {value_data["52w_position"]}'
+                html += '</div>'
+            
+            html += '</div>'  # Close agent-detail
+            html += '<div style="margin-top: 10px; padding: 10px; background: #e8f5e9; border-radius: 4px;">'
+            html += '💡 <strong>INSIGHT:</strong> Strong technical setup with multi-agent confirmation → Ready for immediate allocation'
+            html += '</div></div>'  # Close buy-signal
+        html += '</div>'  # Close section
+    else:
+        html += '<div class="section"><h3>⚠️ NO BUY SIGNALS GENERATED</h3><p>Market Sentiment: DEFENSIVE<br>→ Risk management working as designed</p></div>'
     
-    html += '</div>'
+    # Watchlist - CATEGORIZED
+    developing_trends = [w for w in watchlist if w.get('agents', {}).get('mshgfn', {}).get('trend_data', {}).get('trends_aligned', 0) == 2]
+    strong_watch = [w for w in watchlist if w.get('technical_score', 0) >= 1]
+    
+    if watchlist:
+        html += f'<div class="section"><h3>📋 WATCHLIST ({len(watchlist)} STOCKS)</h3>'
+        
+        if developing_trends:
+            html += '<div class="watchlist-category"><h4>⚡ DEVELOPING TRENDS ({} stocks) - HIGH PRIORITY</h4>'.format(len(developing_trends))
+            html += '<p style="color: #666; font-size: 14px;">2/3 timeframes aligned - one flip away from buy signal</p>'
+            for stock in developing_trends[:10]:
+                ticker = stock['ticker']
+                score = stock.get('technical_score', 0)
+                agents = stock.get('agents', {})
+                trend = agents.get('mshgfn', {}).get('trend_data', {})
+                ml_conf = agents.get('dynamic_ml', {}).get('confidence', 0) * 100
+                
+                html += f'''
+                <div class="watchlist-item">
+                    <strong>{ticker}</strong> ({score}/3 agents): {trend.get('trend_quality', 'UNKNOWN')} trend<br>
+                    <small>
+                    Returns: {trend.get('short_return', 0):+.1f}% / {trend.get('mid_return', 0):+.1f}% / {trend.get('long_return', 0):+.1f}%<br>
+                    ML: {ml_conf:.0f}% | Strength: {trend.get('trend_strength', 0):.1f}%
+                '''
+                if trend.get('trend_accelerating'):
+                    html += '<br>🚀 Momentum accelerating'
+                html += '</small></div>'
+            html += '</div>'
+        
+        if strong_watch:
+            html += '<div class="watchlist-category"><h4>🔸 STRONG WATCH ({} stocks)</h4>'.format(len(strong_watch))
+            html += '<p style="color: #666; font-size: 14px;">Close to buy signals</p>'
+            for stock in strong_watch[:10]:
+                ticker = stock['ticker']
+                score = stock.get('technical_score', 0)
+                agents = stock.get('agents', {})
+                trend = agents.get('mshgfn', {}).get('trend_data', {})
+                ml_conf = agents.get('dynamic_ml', {}).get('confidence', 0) * 100
+                
+                html += f'''
+                <div class="watchlist-item">
+                    <strong>{ticker}</strong> ({score}/3 agents): ML {ml_conf:.0f}%'''
+                if trend:
+                    html += f', Mid-term: {trend.get("mid_return", 0):+.1f}%'
+                html += '</div>'
+            html += '</div>'
+        
+        html += '</div>'
+    
+    # Rejected Stocks
+    if rejected:
+        html += f'<div class="section"><h3>❌ REJECTED STOCKS ({len(rejected)})</h3>'
+        
+        rejection_reasons = {}
+        for r in rejected:
+            reason = r.get('rejection_reason', 'unknown')
+            if reason not in rejection_reasons:
+                rejection_reasons[reason] = []
+            rejection_reasons[reason].append(r)
+        
+        for reason, stocks in rejection_reasons.items():
+            html += f'<h4>🚫 {reason.upper().replace("_", " ")} ({len(stocks)} stocks)</h4>'
+            for stock in stocks[:5]:
+                ticker = stock['ticker']
+                html += f'<div class="rejected-item"><strong>{ticker}</strong>'
+                if reason == 'network_confirmation':
+                    cluster_ret = stock.get('agents', {}).get('magnet', {}).get('cluster_return', 0)
+                    html += f' - Peer group declining ({cluster_ret:+.1f}%)'
+                html += '</div>'
+        
+        html += '</div>'
     
     # AI Insights
-    html += '<div class="section"><h3>🤖 AI-Powered Insights</h3>'
+    html += '<div class="section"><h3>🤖 AI INSIGHTS & RECOMMENDATIONS</h3>'
+    html += '<h4>💡 Key Insights:</h4>'
     for insight in insights:
         html += f'<div class="insight">{insight}</div>'
-    html += '</div>'
     
-    # Recommendations
-    html += '<div class="section"><h3>💡 Recommendations</h3>'
+    html += '<h4>📋 Action Items:</h4>'
     for i, rec in enumerate(recommendations, 1):
         html += f'<div class="recommendation"><strong>{i}.</strong> {rec}</div>'
     html += '</div>'
     
+    # Summary Stats
+    total_analyzed = len(buy_signals) + len(watchlist) + len(rejected)
+    html += f'''
+    <div class="section">
+        <h3>📊 SCAN STATISTICS</h3>
+        <div style="font-size: 14px;">
+            <strong>Total Analyzed:</strong> {total_analyzed}<br>
+            <strong>Buy Signals:</strong> {len(buy_signals)} ({len(buy_signals)/total_analyzed*100 if total_analyzed > 0 else 0:.1f}%)<br>
+            <strong>Watchlist:</strong> {len(watchlist)} ({len(watchlist)/total_analyzed*100 if total_analyzed > 0 else 0:.1f}%)<br>
+            <strong>Rejected:</strong> {len(rejected)} ({len(rejected)/total_analyzed*100 if total_analyzed > 0 else 0:.1f}%)
+        </div>
+    </div>
+    '''
+    
     # Footer
     html += '''
         <div class="footer">
-            <p><strong>Disclaimer:</strong> This analysis is generated by AI agents using quantitative methods 
-            based on academic research. Always perform your own due diligence before making investment decisions.</p>
+            <p><strong>⚠️ DISCLAIMER:</strong> This analysis uses AI and quantitative methods based on academic research. 
+            Always perform your own due diligence before trading.</p>
             <p>Powered by 8-Agent Quantitative Analysis Pipeline | Replit AI Stock Agent</p>
         </div>
     </body>
