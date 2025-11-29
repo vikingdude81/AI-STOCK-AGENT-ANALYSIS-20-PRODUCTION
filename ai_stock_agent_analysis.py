@@ -1396,20 +1396,135 @@ def agent_dynamic_ml_vote(ticker, cache=None, verbose=True):
 # Source: arXiv:2508.07408 (Event-Aware Sentiment)
 # Logic: AI-driven analysis of market rumors, news events, and contrarian signals
 # ==============================================================================
-def agent_sentiment_analysis(ticker, verbose=True):
+def agent_batch_sentiment_analysis(stock_data_list, verbose=True):
     """
-    OpenAI-powered sentiment analysis with event-aware signals.
-    
-    Based on arXiv:2508.07408's approach to rumor/speculation detection:
-    - High speculation before events = potential reversal (contrarian)
-    - News sentiment analysis for immediate catalysts
-    - AI-generated market context and risk assessment
+    BATCH OpenAI sentiment analysis - ONE API call for multiple stocks.
+    More efficient and cost-effective than per-stock analysis.
     
     Args:
-        ticker: Stock ticker
+        stock_data_list: List of dicts with 'ticker', 'company_name', 'sector', 'recent_return', 'volatility'
         verbose: Print progress
     
-    Returns: (sentiment_score: float, analysis: dict)
+    Returns: Dict mapping ticker -> (sentiment_score, analysis)
+    """
+    if verbose:
+        print(f"\n--- AGENT 9: BATCH AI SENTIMENT ANALYSIS ({len(stock_data_list)} stocks) ---")
+    
+    openai_key = os.environ.get('OPENAI_API_KEY', '')
+    
+    if not openai_key:
+        if verbose:
+            print(" [!] OpenAI API key not found in Secrets")
+        return {s['ticker']: (0.0, {'enabled': False}) for s in stock_data_list}
+    
+    try:
+        import openai
+        from openai import OpenAI
+        import json
+        import re
+        
+        client = OpenAI(api_key=openai_key)
+        
+        # Build batch prompt
+        stocks_summary = []
+        for s in stock_data_list:
+            stocks_summary.append({
+                "ticker": s['ticker'],
+                "company": s.get('company_name', s['ticker']),
+                "sector": s.get('sector', 'Unknown'),
+                "30d_return": f"{s.get('recent_return', 0):.1f}%",
+                "volatility": f"{s.get('volatility', 0):.1f}%"
+            })
+        
+        prompt = f"""You are a quantitative analyst. Analyze these {len(stocks_summary)} stocks for trading signals.
+
+STOCKS TO ANALYZE:
+{json.dumps(stocks_summary, indent=2)}
+
+For EACH stock, provide sentiment analysis with:
+1. Recent news/catalysts
+2. Market sentiment (bullish/bearish/neutral)
+3. Contrarian signals (high speculation = potential reversal)
+
+CRITICAL: Return ONLY valid JSON array (no markdown):
+[
+  {{
+    "ticker": "AAPL",
+    "sentiment_score": 0.6,
+    "confidence": 0.8,
+    "key_catalyst": "iPhone 16 launch momentum",
+    "contrarian_signal": false,
+    "rumor_level": 0.2,
+    "recommendation": "BUY - Strong fundamentals",
+    "risk_level": "LOW",
+    "summary": "Apple showing strength post-launch."
+  }},
+  ...
+]
+
+Be concise. Focus on actionable signals."""
+
+        if verbose:
+            print(f" [i] Sending batch request to OpenAI ({len(stocks_summary)} stocks)...")
+        
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": "You are a quantitative trading analyst. Return ONLY valid JSON arrays."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.3,
+            max_tokens=2000  # Increased for batch response
+        )
+        
+        ai_response = response.choices[0].message.content
+        
+        # Extract JSON array
+        json_match = re.search(r'```json\s*(.*?)\s*```', ai_response, re.DOTALL)
+        if json_match:
+            json_str = json_match.group(1)
+        else:
+            # Try to find raw JSON array
+            json_match = re.search(r'\[.*\]', ai_response, re.DOTALL)
+            json_str = json_match.group(0) if json_match else '[]'
+        
+        analyses = json.loads(json_str)
+        
+        # Map results back to tickers
+        results = {}
+        for analysis in analyses:
+            ticker = analysis.get('ticker', '')
+            if ticker:
+                sentiment_score = analysis.get('sentiment_score', 0.0)
+                results[ticker] = (sentiment_score, analysis)
+                
+                if verbose:
+                    print(f" [✓] {ticker}: Sentiment {sentiment_score:+.2f} | {analysis.get('recommendation', 'N/A')}")
+        
+        # Fill in missing tickers with neutral sentiment
+        for s in stock_data_list:
+            if s['ticker'] not in results:
+                results[s['ticker']] = (0.0, {'enabled': True, 'error': 'not_in_response'})
+        
+        if verbose:
+            print(f" [i] Batch analysis complete: {len(results)} stocks processed")
+        
+        return results
+        
+    except ImportError:
+        if verbose:
+            print(" [!] OpenAI library not installed")
+        return {s['ticker']: (0.0, {'enabled': False, 'error': 'missing_library'}) for s in stock_data_list}
+    except Exception as e:
+        if verbose:
+            print(f" [!] Error in batch sentiment: {e}")
+        return {s['ticker']: (0.0, {'enabled': False, 'error': str(e)}) for s in stock_data_list}
+
+
+def agent_sentiment_analysis(ticker, verbose=True):
+    """
+    Single-stock sentiment analysis (fallback for individual calls).
+    Consider using agent_batch_sentiment_analysis() for efficiency.
     """
     if verbose:
         print(f"--- AGENT 9: AI SENTIMENT ANALYSIS ({ticker}) ---")
@@ -1672,6 +1787,39 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
             'risk_off_sectors': risk_off,
         }
     
+    # BATCH SENTIMENT ANALYSIS - ONE API call for all survivors
+    sentiment_batch_data = []
+    for stock in survivors:
+        try:
+            info = cache.get_info(stock) if cache else yf.Ticker(stock).info
+            hist = cache.price_data[stock].dropna() if cache and cache.price_data is not None and stock in cache.price_data.columns else yf.Ticker(stock).history(period="30d")['Close']
+            
+            if not hist.empty:
+                recent_return = ((hist.iloc[-1] / hist.iloc[0]) - 1) * 100 if len(hist) > 0 else 0
+                volatility = hist.pct_change().std() * 100 if len(hist) > 1 else 0
+            else:
+                recent_return = 0
+                volatility = 0
+            
+            sentiment_batch_data.append({
+                'ticker': stock,
+                'company_name': info.get('longName', stock),
+                'sector': info.get('sector', 'Unknown'),
+                'recent_return': recent_return,
+                'volatility': volatility,
+            })
+        except:
+            sentiment_batch_data.append({
+                'ticker': stock,
+                'company_name': stock,
+                'sector': 'Unknown',
+                'recent_return': 0,
+                'volatility': 0,
+            })
+    
+    # Single batch API call for all stocks
+    batch_sentiment_results = agent_batch_sentiment_analysis(sentiment_batch_data, verbose=verbose)
+    
     for stock in survivors:
         print(f"\n{'='*60}")
         print(f">>> ANALYZING CANDIDATE: {stock} <<<")
@@ -1763,12 +1911,20 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
             'confidence': ml_confidence,
         }
         
-        # 9. AI SENTIMENT ANALYSIS (OpenAI-Powered)
-        ai_sentiment, ai_analysis = agent_sentiment_analysis(stock, verbose=verbose)
+        # 9. AI SENTIMENT ANALYSIS (Batch result lookup)
+        ai_sentiment, ai_analysis = batch_sentiment_results.get(stock, (0.0, {'enabled': False}))
         stock_result['agents']['ai_sentiment'] = {
             'score': ai_sentiment,
             'analysis': ai_analysis,
         }
+        
+        if verbose and ai_analysis.get('enabled', False):
+            print(f"--- AGENT 9: AI SENTIMENT ({stock}) ---")
+            print(f" [i] Sentiment: {ai_sentiment:+.2f} | {ai_analysis.get('recommendation', 'N/A')}")
+            if ai_analysis.get('contrarian_signal'):
+                print(f" [!] ⚠️  CONTRARIAN SIGNAL DETECTED")
+            if ai_analysis.get('summary'):
+                print(f" 💬 {ai_analysis.get('summary')}")
         
         # --- DECISION ENGINE ---
         score = 0
