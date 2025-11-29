@@ -923,7 +923,11 @@ if __name__ == "__main__":
         command = sys.argv[1].lower()
         
         if command == 'test':
-            print("Running test analysis...")
+            print("Running test analysis with email alert...")
+            daily_analysis_job()
+        
+        elif command == 'testnow':
+            print("Running immediate analysis and sending email...")
             daily_analysis_job()
         
         elif command == 'weekly':
@@ -938,7 +942,8 @@ if __name__ == "__main__":
             print(f"Unknown command: {command}")
             print("\nUsage:")
             print("  python scheduler.py          - Start scheduler")
-            print("  python scheduler.py test     - Run test analysis")
+            print("  python scheduler.py test     - Run test analysis with email")
+            print("  python scheduler.py testnow  - Force immediate email test")
             print("  python scheduler.py weekly   - Run weekly scan")
             print("  python scheduler.py config   - Show configuration")
     else:
