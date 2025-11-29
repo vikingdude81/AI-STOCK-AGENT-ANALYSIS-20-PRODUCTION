@@ -42,6 +42,13 @@ CONFIG = {
         'vix_high': 25,                 # VIX threshold for reduced size
         'ma_period': 200,               # SMA period for trend
     },
+    'ai_sentiment': {
+        'enabled': True,                # Enable OpenAI sentiment analysis
+        'model': 'gpt-4o-mini',         # Cost-effective model
+        'min_confidence': 0.7,          # Minimum confidence for signal boost
+        'bullish_threshold': 0.5,       # Sentiment score for bullish boost
+        'bearish_threshold': -0.5,      # Sentiment score for bearish veto
+    },
     'decision': {
         'min_score': 2,                 # Minimum technical signals needed
     },
@@ -1385,43 +1392,145 @@ def agent_dynamic_ml_vote(ticker, cache=None, verbose=True):
 
 
 # ==============================================================================
-# AGENT 9: SENTIMENT ANALYZER (Optional Enhancement)
-# Source: Modern NLP papers (2023-2024)
-# Logic: Analyzes news sentiment and social media buzz
+# AGENT 9: SENTIMENT ANALYZER (OpenAI-Powered)
+# Source: arXiv:2508.07408 (Event-Aware Sentiment)
+# Logic: AI-driven analysis of market rumors, news events, and contrarian signals
 # ==============================================================================
 def agent_sentiment_analysis(ticker, verbose=True):
     """
-    Analyze sentiment from news and social media (placeholder).
+    OpenAI-powered sentiment analysis with event-aware signals.
     
-    In production, this would use:
-    - News API for recent headlines
-    - Twitter/Reddit API for social sentiment
-    - FinBERT or similar NLP model for sentiment scoring
-    
-    For now, returns neutral sentiment as placeholder.
+    Based on arXiv:2508.07408's approach to rumor/speculation detection:
+    - High speculation before events = potential reversal (contrarian)
+    - News sentiment analysis for immediate catalysts
+    - AI-generated market context and risk assessment
     
     Args:
         ticker: Stock ticker
         verbose: Print progress
     
-    Returns: (sentiment_score: float, signals: dict)
+    Returns: (sentiment_score: float, analysis: dict)
     """
     if verbose:
-        print(f"--- AGENT 9: SENTIMENT ANALYSIS ({ticker}) ---")
+        print(f"--- AGENT 9: AI SENTIMENT ANALYSIS ({ticker}) ---")
     
-    # Placeholder - implement with actual API keys
-    sentiment_data = {
-        'news_sentiment': 0.0,  # -1 to 1 scale
-        'social_buzz': 0.0,     # -1 to 1 scale
-        'institutional_moves': 0.0,  # Recent 13F filings
-        'analyst_upgrades': 0,  # Net upgrades - downgrades
-    }
+    openai_key = os.environ.get('OPENAI_API_KEY', '')
     
-    if verbose:
-        print(" [i] Sentiment analysis disabled (requires API keys)")
-        print(" [i] To enable: Set NEWS_API_KEY, TWITTER_API_KEY in Secrets")
+    if not openai_key:
+        if verbose:
+            print(" [!] OpenAI API key not found in Secrets")
+            print(" [i] Add OPENAI_API_KEY to enable AI-powered sentiment analysis")
+        return 0.0, {'enabled': False}
     
-    return 0.0, sentiment_data
+    try:
+        import openai
+        from openai import OpenAI
+        
+        client = OpenAI(api_key=openai_key)
+        
+        # Get recent stock info for context
+        info = yf.Ticker(ticker).info
+        company_name = info.get('longName', ticker)
+        sector = info.get('sector', 'Unknown')
+        industry = info.get('industry', 'Unknown')
+        
+        # Get recent price action
+        hist = yf.Ticker(ticker).history(period="30d")
+        if not hist.empty:
+            recent_return = ((hist['Close'].iloc[-1] / hist['Close'].iloc[0]) - 1) * 100
+            volatility = hist['Close'].pct_change().std() * 100
+        else:
+            recent_return = 0
+            volatility = 0
+        
+        # AI Prompt based on arXiv:2508.07408 methodology
+        prompt = f"""You are a quantitative analyst specializing in event-aware sentiment analysis for trading signals.
+
+Analyze {ticker} ({company_name}) in the {sector} sector:
+
+Recent Performance:
+- 30-day return: {recent_return:.1f}%
+- Volatility: {volatility:.1f}%
+
+Your task:
+1. Identify any recent news, rumors, or upcoming catalysts
+2. Assess market sentiment (bullish/bearish/neutral)
+3. Detect contrarian signals (high speculation before events often means reversal)
+4. Provide actionable trading insight
+
+Format your response as JSON:
+{{
+  "sentiment_score": <-1.0 to 1.0, where -1=very bearish, 1=very bullish>,
+  "confidence": <0.0 to 1.0>,
+  "key_catalyst": "<most important upcoming event or recent news>",
+  "contrarian_signal": <true/false, true if high speculation suggests reversal>,
+  "rumor_level": <0.0 to 1.0, how much speculation vs facts>,
+  "recommendation": "<BUY/SELL/HOLD with brief reason>",
+  "risk_level": "<LOW/MEDIUM/HIGH>",
+  "summary": "<2-3 sentence analysis>"
+}}
+
+Be concise and data-driven. Focus on actionable signals."""
+
+        if verbose:
+            print(f" [i] Querying OpenAI for {ticker} sentiment...")
+        
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",  # Cost-effective model
+            messages=[
+                {"role": "system", "content": "You are a quantitative trading analyst providing JSON-formatted market intelligence."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.3,  # Lower temp for more consistent analysis
+            max_tokens=500
+        )
+        
+        # Parse AI response
+        ai_response = response.choices[0].message.content
+        
+        # Extract JSON from response (handle markdown code blocks)
+        import json
+        import re
+        
+        json_match = re.search(r'```json\s*(.*?)\s*```', ai_response, re.DOTALL)
+        if json_match:
+            json_str = json_match.group(1)
+        else:
+            # Try to find raw JSON
+            json_match = re.search(r'\{.*\}', ai_response, re.DOTALL)
+            json_str = json_match.group(0) if json_match else '{}'
+        
+        analysis = json.loads(json_str)
+        
+        sentiment_score = analysis.get('sentiment_score', 0.0)
+        confidence = analysis.get('confidence', 0.5)
+        
+        if verbose:
+            print(f" [i] AI Sentiment: {sentiment_score:+.2f} (Confidence: {confidence:.0%})")
+            print(f" [i] Key Catalyst: {analysis.get('key_catalyst', 'None identified')}")
+            print(f" [i] Recommendation: {analysis.get('recommendation', 'N/A')}")
+            print(f" [i] Risk Level: {analysis.get('risk_level', 'UNKNOWN')}")
+            
+            if analysis.get('contrarian_signal'):
+                print(f" [!] ⚠️  CONTRARIAN SIGNAL: High speculation detected - potential reversal")
+            
+            if analysis.get('rumor_level', 0) > 0.7:
+                print(f" [!] ⚠️  HIGH RUMOR ACTIVITY: {analysis.get('rumor_level'):.0%} speculation")
+            
+            print(f"\n 💬 AI Summary:")
+            print(f"    {analysis.get('summary', 'No summary available')}")
+        
+        return sentiment_score, analysis
+        
+    except ImportError:
+        if verbose:
+            print(" [!] OpenAI library not installed")
+            print(" [i] Install with: pip install openai")
+        return 0.0, {'enabled': False, 'error': 'missing_library'}
+    except Exception as e:
+        if verbose:
+            print(f" [!] Error querying OpenAI: {e}")
+        return 0.0, {'enabled': False, 'error': str(e)}
 
 
                 print(" [!] Insufficient data after feature creation")
@@ -1654,13 +1763,38 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
             'confidence': ml_confidence,
         }
         
+        # 9. AI SENTIMENT ANALYSIS (OpenAI-Powered)
+        ai_sentiment, ai_analysis = agent_sentiment_analysis(stock, verbose=verbose)
+        stock_result['agents']['ai_sentiment'] = {
+            'score': ai_sentiment,
+            'analysis': ai_analysis,
+        }
+        
         # --- DECISION ENGINE ---
         score = 0
         if lag_signal > 0: score += 1
         if timing_pass: score += 1
         if ml_pass: score += 1
         
-        stock_result['technical_score'] = score
+        # AI sentiment boost/penalty
+        sentiment_boost = 0
+        if ai_analysis.get('enabled', True):  # Only if OpenAI is available
+            if ai_sentiment > 0.5 and ai_analysis.get('confidence', 0) > 0.7:
+                sentiment_boost = 0.5  # Strong bullish AI signal
+                if verbose:
+                    print(f" [+] AI Sentiment Boost: +0.5 (Strong bullish signal)")
+            elif ai_sentiment < -0.5 and ai_analysis.get('confidence', 0) > 0.7:
+                sentiment_boost = -1.0  # Strong bearish AI signal - veto
+                if verbose:
+                    print(f" [-] AI Sentiment Penalty: -1.0 (Strong bearish signal)")
+            
+            # Contrarian signal handling
+            if ai_analysis.get('contrarian_signal') and ai_sentiment < 0:
+                if verbose:
+                    print(f" [!] Contrarian signal detected - reducing bearish weight")
+                sentiment_boost = max(sentiment_boost, -0.5)  # Don't fully veto on contrarian
+        
+        stock_result['technical_score'] = score + sentiment_boost
         stock_result['position_size'] = position_size
         
         if score >= CONFIG['decision']['min_score']:
