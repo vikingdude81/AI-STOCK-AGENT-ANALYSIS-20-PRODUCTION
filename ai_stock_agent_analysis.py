@@ -1389,7 +1389,32 @@ def agent_dynamic_ml_vote(ticker, cache=None, verbose=True):
         
         if len(data) < 30:
             if verbose:
-
+                print(" [!] Insufficient data after feature creation")
+            return True, 0.5
+        
+        feature_names = ['Lag1', 'Lag2', 'Lag3', 'Vol_Chg']
+        X = data[feature_names]
+        y = (data['Ret'] > 0).astype(int)
+        
+        n_trees = CONFIG['scanner']['ml_n_estimators']
+        model = RandomForestRegressor(n_estimators=n_trees, max_depth=5, random_state=42)
+        model.fit(X.iloc[:-1], y.iloc[:-1])
+        
+        latest_features = X.iloc[-1:].copy()
+        pred = model.predict(latest_features)[0]
+        
+        if verbose:
+            print(f" [i] ML Confidence Score: {pred:.2f}")
+            importance = dict(zip(feature_names, model.feature_importances_))
+            top_feature = max(importance, key=importance.get)
+            print(f" [i] Top Signal: {top_feature} ({importance[top_feature]:.2f})")
+        
+        return pred > 0.55, pred
+        
+    except Exception as e:
+        if verbose:
+            print(f" [!] Error: {e}")
+        return True, 0.5
 
 # ==============================================================================
 # AGENT 9: SENTIMENT ANALYZER (OpenAI-Powered)
@@ -1646,57 +1671,6 @@ Be concise and data-driven. Focus on actionable signals."""
         if verbose:
             print(f" [!] Error querying OpenAI: {e}")
         return 0.0, {'enabled': False, 'error': str(e)}
-
-
-                print(" [!] Insufficient data after feature creation")
-            return True, 0.5
-        
-        feature_names = ['Lag1', 'Lag2', 'Lag3', 'Mom_5d', 'Mom_20d', 
-                        'Vol_Ratio', 'Vol_Chg', 'Vol_MA_Ratio', 'RSI']
-        X = data[feature_names]
-        y = (data['Ret'] > 0).astype(int)
-        
-        # Use ensemble with attention weighting
-        n_trees = CONFIG['scanner']['ml_n_estimators']
-        model = RandomForestRegressor(n_estimators=n_trees, max_depth=5, random_state=42)
-        model.fit(X.iloc[:-1], y.iloc[:-1])
-        
-        # Predict on latest data
-        latest_features = X.iloc[-1:].copy()
-        pred = model.predict(latest_features)[0]
-        
-        # Attention-weighted confidence boost
-        # If multiple signals align, increase confidence
-        latest_vals = X.iloc[-1]
-        alignment_score = 0
-        
-        if latest_vals['Mom_5d'] > 0 and latest_vals['Mom_20d'] > 0:
-            alignment_score += 0.1  # Multi-timeframe momentum aligned
-        if latest_vals['RSI'] > 50 and latest_vals['RSI'] < 70:
-            alignment_score += 0.05  # Healthy RSI range
-        if latest_vals['Vol_MA_Ratio'] > 1.2:
-            alignment_score += 0.05  # Volume confirmation
-        
-        # Apply attention boost
-        pred_boosted = min(pred + alignment_score, 1.0)
-        
-        if verbose:
-            print(f" [i] Base ML Score: {pred:.2f}")
-            print(f" [i] Attention-Weighted Score: {pred_boosted:.2f}")
-            
-            # Feature importance
-            importance = dict(zip(feature_names, model.feature_importances_))
-            top_features = sorted(importance.items(), key=lambda x: x[1], reverse=True)[:3]
-            print(f" [i] Top Signals:")
-            for feat, imp in top_features:
-                print(f"     • {feat}: {imp:.2f}")
-        
-        return pred_boosted > 0.55, pred_boosted
-        
-    except Exception as e:
-        if verbose:
-            print(f" [!] Error: {e}")
-        return True, 0.5
 
 # ==============================================================================
 # MASTER CONTROLLER
