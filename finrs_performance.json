@@ -5,5 +5,11 @@
   "sharpe_ratio": 0,
   "max_drawdown": 0,
   "win_rate": 0,
-  "total_trades": 0
+  "total_trades": 0,
+  "equity_curve": [
+    {
+      "date": "2025-11-30",
+      "equity": 1500.0
+    }
+  ]
 }
