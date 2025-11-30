@@ -8,7 +8,7 @@ import os
 import json
 
 def reset_portfolio():
-    """Reset portfolio files to start fresh with $1,000"""
+    """Reset portfolio files to start fresh with auto-scaling"""
     
     # Remove existing portfolio files
     files_to_remove = [
@@ -23,7 +23,12 @@ def reset_portfolio():
             print(f"✅ Removed: {file}")
     
     print("\n✅ Portfolio reset complete!")
-    print("💰 Starting capital: $1,000.00")
+    print("💰 Base capital: $1,000.00")
+    print("📊 Auto-scaling: $250 per stock signal")
+    print("\n💡 How it works:")
+    print("   • If workflow finds 3 stocks → Portfolio scales to $750")
+    print("   • If workflow finds 5 stocks → Portfolio scales to $1,250")
+    print("   • If workflow finds 10 stocks → Portfolio scales to $2,500")
     print("\nRun the FinRS Portfolio Manager to begin trading:")
     print("   python finrs_portfolio_manager.py")
 

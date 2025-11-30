@@ -26,17 +26,20 @@ class FinRSPortfolioManager:
     
     def __init__(self, initial_cash=1000, portfolio_file='finrs_portfolio.json',
                  trade_history_file='finrs_trade_history.json',
-                 performance_file='finrs_performance.json'):
+                 performance_file='finrs_performance.json',
+                 cash_per_stock=250):
         """
         Initialize portfolio manager.
         
         Args:
-            initial_cash: Starting capital
+            initial_cash: Starting capital (can be auto-scaled)
             portfolio_file: Path to save portfolio state
             trade_history_file: Path to save trade history
             performance_file: Path to save performance metrics
+            cash_per_stock: Target cash allocation per stock found (default: $250)
         """
         self.initial_cash = initial_cash
+        self.cash_per_stock = cash_per_stock
         self.portfolio_file = portfolio_file
         self.trade_history_file = trade_history_file
         self.performance_file = performance_file
@@ -644,12 +647,34 @@ class FinRSPortfolioManager:
             print("✅ ALL POSITIONS WITHIN RISK PARAMETERS")
             print('='*60)
     
-    def process_buy_signals(self, signals_file='stock_analysis_*.json'):
+    def auto_scale_portfolio(self, num_signals):
+        """
+        Automatically scale portfolio size based on number of buy signals.
+        
+        Args:
+            num_signals: Number of buy signals detected
+        
+        Returns:
+            Recommended portfolio size
+        """
+        if num_signals == 0:
+            return self.initial_cash
+        
+        # Calculate recommended size: cash_per_stock * num_signals
+        recommended_size = self.cash_per_stock * num_signals
+        
+        # Ensure minimum of initial_cash
+        recommended_size = max(recommended_size, self.initial_cash)
+        
+        return recommended_size
+    
+    def process_buy_signals(self, signals_file='stock_analysis_*.json', auto_scale=True):
         """
         Process buy signals from agent pipeline.
         
         Args:
             signals_file: Glob pattern for signal files
+            auto_scale: Automatically scale portfolio based on number of signals
         """
         from glob import glob
         
@@ -677,6 +702,23 @@ class FinRSPortfolioManager:
             return
         
         print(f" [i] Found {len(buy_signals)} buy signal(s)")
+        
+        # Auto-scale portfolio if enabled and this is a new portfolio
+        if auto_scale and not self.portfolio['positions']:
+            recommended_size = self.auto_scale_portfolio(len(buy_signals))
+            
+            if recommended_size > self.portfolio['cash']:
+                print(f"\n💡 PORTFOLIO AUTO-SCALING:")
+                print(f"   Current Size: ${self.portfolio['cash']:,.2f}")
+                print(f"   Signals Found: {len(buy_signals)} stocks")
+                print(f"   Recommended Size: ${recommended_size:,.2f} (${self.cash_per_stock}/stock)")
+                print(f"   Scaling portfolio to: ${recommended_size:,.2f}")
+                
+                # Update cash and initial_cash
+                self.portfolio['cash'] = recommended_size
+                self.portfolio['total_value'] = recommended_size
+                self.initial_cash = recommended_size
+                self._save_state()
         
         for signal in buy_signals:
             ticker = signal['ticker']
@@ -826,10 +868,14 @@ class FinRSPortfolioManager:
 def main():
     """Main entry point for FinRS Portfolio Manager"""
     
-    # Initialize manager
-    manager = FinRSPortfolioManager(initial_cash=1000)
+    # Initialize manager with dynamic scaling
+    # Base: $1000, but will scale at $250 per stock found
+    manager = FinRSPortfolioManager(
+        initial_cash=1000,      # Minimum starting capital
+        cash_per_stock=250      # Target allocation per stock
+    )
     
-    # Run daily workflow
+    # Run daily workflow (auto-scaling enabled by default)
     manager.run_daily_workflow()
 
 
