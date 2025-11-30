@@ -1309,7 +1309,7 @@ def agent_finrs_risk(verbose=True):
         vix_spike = vix_current > (vix_ma * 1.5)
 
         # Calculate regime
-        trends_aligned = sum([trend_long, trend_trend_mid, trend_short]) # FIXED: trend_trend_mid to trend_mid
+        trends_aligned = sum([trend_long, trend_mid, trend_short])
 
         if verbose:
             print(f" [i] SPY: ${spy_current:.2f}")
