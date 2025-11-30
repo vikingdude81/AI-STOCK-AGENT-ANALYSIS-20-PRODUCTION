@@ -1,1 +1,35 @@
-[]
+[
+  {
+    "ticker": "HOOD",
+    "action": "BUY",
+    "shares": 0.2791,
+    "price": 128.49000549316406,
+    "total_cost": 35.86156053314209,
+    "date": "2025-11-30T18:11:52.793860",
+    "reason": "Agent Score: 2/3",
+    "stop_loss": 110.92772238595145,
+    "profit_target": 154.18800659179686
+  },
+  {
+    "ticker": "COIN",
+    "action": "BUY",
+    "shares": 0.0748,
+    "price": 272.82000732421875,
+    "total_cost": 20.406936547851565,
+    "date": "2025-11-30T18:11:53.344321",
+    "reason": "Agent Score: 2/3",
+    "stop_loss": 238.04429190499442,
+    "profit_target": 327.3840087890625
+  },
+  {
+    "ticker": "AFRM",
+    "action": "BUY",
+    "shares": 0.608,
+    "price": 70.94999694824219,
+    "total_cost": 43.137598144531246,
+    "date": "2025-11-30T18:11:54.132497",
+    "reason": "Agent Score: 2/3",
+    "stop_loss": 62.68885694231306,
+    "profit_target": 85.13999633789062
+  }
+]
