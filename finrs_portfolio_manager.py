@@ -185,6 +185,10 @@ class FinRSPortfolioManager:
         
         Returns: Number of shares to buy
         """
+        print(f"\n{'─'*60}")
+        print(f"📊 RISK-SENSITIVE POSITION SIZING ANALYSIS: {ticker}")
+        print('─'*60)
+        
         # 1. Calculate available capital
         total_value = self.update_portfolio_value()
         available_cash = self.portfolio['cash']
@@ -193,27 +197,80 @@ class FinRSPortfolioManager:
         position_value = total_value - available_cash
         current_exposure = position_value / total_value if total_value > 0 else 0
         
+        print(f"\n💰 Portfolio State:")
+        print(f"   Total Value: ${total_value:,.2f}")
+        print(f"   Available Cash: ${available_cash:,.2f} ({available_cash/total_value:.1%})")
+        print(f"   Current Exposure: ${position_value:,.2f} ({current_exposure:.1%})")
+        print(f"   Max Allowed Exposure: {self.config['max_total_exposure']:.1%}")
+        
         if current_exposure >= self.config['max_total_exposure']:
-            print(f" [!] Max exposure reached ({current_exposure:.1%})")
+            print(f"\n❌ POSITION SIZING BLOCKED:")
+            print(f"   Reason: Maximum portfolio exposure reached")
+            print(f"   Current: {current_exposure:.1%} >= Max: {self.config['max_total_exposure']:.1%}")
             return 0
         
         # 3. Calculate base position size (% of portfolio)
         base_size_pct = self.config['max_position_pct']
+        print(f"\n📐 Base Position Size: {base_size_pct:.1%} of portfolio")
         
         # 4. Adjust for volatility
         volatility = self.calculate_position_volatility(ticker)
         vol_adjustment = self.config['volatility_target'] / volatility if volatility > 0 else 1.0
         vol_adjustment = min(vol_adjustment, 2.0)  # Cap at 2x
         
+        print(f"\n📉 Volatility Analysis:")
+        print(f"   30-Day Annualized Vol: {volatility:.1%}")
+        print(f"   Target Volatility: {self.config['volatility_target']:.1%}")
+        
+        if volatility > self.config['volatility_target'] * 1.5:
+            print(f"   ⚠️  HIGH VOLATILITY - Reducing position size")
+            print(f"   Volatility Adjustment: {vol_adjustment:.2f}x (size reduced)")
+        elif volatility < self.config['volatility_target'] * 0.7:
+            print(f"   ✅ LOW VOLATILITY - Increasing position size")
+            print(f"   Volatility Adjustment: {vol_adjustment:.2f}x (size increased)")
+        else:
+            print(f"   ✓ Normal volatility range")
+            print(f"   Volatility Adjustment: {vol_adjustment:.2f}x")
+        
         # 5. Adjust for correlation with existing positions
         correlation_penalty = 1.0
-        for existing_ticker in self.portfolio['positions'].keys():
-            corr = self.calculate_correlation(ticker, existing_ticker)
-            if abs(corr) > self.config['max_correlation']:
-                correlation_penalty *= 0.5  # Reduce size by 50%
+        correlation_details = []
+        
+        print(f"\n🔗 Correlation Analysis:")
+        if not self.portfolio['positions']:
+            print(f"   No existing positions - no correlation penalty")
+        else:
+            for existing_ticker in self.portfolio['positions'].keys():
+                corr = self.calculate_correlation(ticker, existing_ticker)
+                correlation_details.append((existing_ticker, corr))
+                
+                if abs(corr) > self.config['max_correlation']:
+                    print(f"   ⚠️  High correlation with {existing_ticker}: {corr:+.2f}")
+                    print(f"      Applying 50% size reduction to avoid concentration")
+                    correlation_penalty *= 0.5
+                else:
+                    print(f"   ✓ {existing_ticker}: {corr:+.2f} (acceptable)")
+            
+            if correlation_penalty < 1.0:
+                print(f"   Total Correlation Penalty: {correlation_penalty:.2f}x")
+            else:
+                print(f"   ✅ No correlation penalty applied")
         
         # 6. Adjust for signal strength
         signal_adjustment = min(signal_strength, 1.5)  # Cap at 1.5x
+        
+        print(f"\n🎯 Signal Strength Analysis:")
+        print(f"   Agent Signal Strength: {signal_strength:.2f}")
+        
+        if signal_strength >= 1.2:
+            print(f"   ✅ STRONG SIGNAL - Increasing position size")
+            print(f"   Signal Adjustment: {signal_adjustment:.2f}x")
+        elif signal_strength >= 0.8:
+            print(f"   ✓ Moderate signal strength")
+            print(f"   Signal Adjustment: {signal_adjustment:.2f}x")
+        else:
+            print(f"   ⚠️  WEAK SIGNAL - Reducing position size")
+            print(f"   Signal Adjustment: {signal_adjustment:.2f}x")
         
         # 7. Final position size
         final_size_pct = base_size_pct * vol_adjustment * correlation_penalty * signal_adjustment
@@ -222,23 +279,39 @@ class FinRSPortfolioManager:
         # 8. Calculate shares
         position_value = total_value * final_size_pct
         shares = int(position_value / current_price)
+        total_cost = shares * current_price
         
-        print(f"\n [i] Position Sizing for {ticker}:")
-        print(f"     Base: {base_size_pct:.1%} | Vol Adj: {vol_adjustment:.2f}x | Corr Penalty: {correlation_penalty:.2f}x")
-        print(f"     Signal Strength: {signal_adjustment:.2f}x")
-        print(f"     Final Size: {final_size_pct:.1%} = {shares} shares @ ${current_price:.2f}")
+        print(f"\n💡 FINAL POSITION SIZING CALCULATION:")
+        print(f"   Base Size:        {base_size_pct:.1%}")
+        print(f"   × Vol Adj:        {vol_adjustment:.2f}x")
+        print(f"   × Corr Penalty:   {correlation_penalty:.2f}x")
+        print(f"   × Signal:         {signal_adjustment:.2f}x")
+        print(f"   ─────────────────────────")
+        print(f"   = Final Size:     {final_size_pct:.1%}")
+        print(f"")
+        print(f"   Position Value:   ${position_value:,.2f}")
+        print(f"   Price per Share:  ${current_price:.2f}")
+        print(f"   Shares to Buy:    {shares}")
+        print(f"   Total Cost:       ${total_cost:,.2f}")
+        print(f"   Remaining Cash:   ${available_cash - total_cost:,.2f}")
+        print('─'*60)
         
         return shares
     
     def calculate_stop_loss(self, ticker, entry_price):
         """Calculate trailing stop loss using ATR"""
+        print(f"\n🛡️ STOP-LOSS CALCULATION:")
+        
         try:
             stock = yf.Ticker(ticker)
             hist = stock.history(period='30d')
             
             if len(hist) < 14:
                 # Fallback: 10% stop
-                return entry_price * 0.90
+                fallback_stop = entry_price * 0.90
+                print(f"   ⚠️  Insufficient data (< 14 days)")
+                print(f"   Using fallback: -10% stop at ${fallback_stop:.2f}")
+                return fallback_stop
             
             # Calculate ATR (Average True Range)
             high = hist['High']
@@ -252,16 +325,29 @@ class FinRSPortfolioManager:
             tr = pd.concat([tr1, tr2, tr3], axis=1).max(axis=1)
             atr = tr.rolling(14).mean().iloc[-1]
             
+            print(f"   14-Day ATR: ${atr:.2f}")
+            print(f"   ATR Multiplier: {self.config['trailing_stop_atr']}x")
+            
             # Stop = Entry - (ATR * multiplier)
-            stop_loss = entry_price - (atr * self.config['trailing_stop_atr'])
+            atr_stop = entry_price - (atr * self.config['trailing_stop_atr'])
+            print(f"   ATR-Based Stop: ${atr_stop:.2f} ({(atr_stop/entry_price - 1)*100:.1f}%)")
             
             # Ensure stop is not more than 15% below entry
             min_stop = entry_price * 0.85
-            stop_loss = max(stop_loss, min_stop)
+            stop_loss = max(atr_stop, min_stop)
+            
+            if stop_loss != atr_stop:
+                print(f"   ⚠️  ATR stop too wide, using -15% floor")
+                print(f"   Final Stop: ${stop_loss:.2f} ({(stop_loss/entry_price - 1)*100:.1f}%)")
+            else:
+                print(f"   ✅ Final Stop: ${stop_loss:.2f} ({(stop_loss/entry_price - 1)*100:.1f}%)")
             
             return stop_loss
-        except:
-            return entry_price * 0.90
+        except Exception as e:
+            fallback_stop = entry_price * 0.90
+            print(f"   ❌ Error calculating ATR: {e}")
+            print(f"   Using fallback: -10% stop at ${fallback_stop:.2f}")
+            return fallback_stop
     
     def execute_buy(self, ticker, signal_strength=1.0, reason="Agent Signal"):
         """
@@ -445,11 +531,11 @@ class FinRSPortfolioManager:
         4. Max drawdown
         """
         print(f"\n{'='*60}")
-        print(">>> CHECKING EXIT CONDITIONS <<<")
+        print(">>> RISK MANAGEMENT: EXIT CONDITION ANALYSIS <<<")
         print('='*60)
         
         if not self.portfolio['positions']:
-            print(" [i] No positions to check")
+            print("\n✅ No open positions to monitor")
             return
         
         current_prices = self.get_current_prices()
@@ -465,31 +551,98 @@ class FinRSPortfolioManager:
             profit_target = position['profit_target']
             entry_date = datetime.fromisoformat(position['entry_date'])
             holding_days = (datetime.now() - entry_date).days
+            shares = position['shares']
             
+            current_value = shares * current_price
+            cost_basis = shares * entry_price
+            unrealized_pnl = current_value - cost_basis
             current_return = (current_price / entry_price - 1) * 100
             
-            print(f"\n [i] {ticker}: ${current_price:.2f} ({current_return:+.1f}%)")
-            print(f"     Stop: ${stop_loss:.2f} | Target: ${profit_target:.2f} | Days: {holding_days}")
+            # Calculate distances to exit levels
+            stop_distance = (current_price - stop_loss) / current_price * 100
+            target_distance = (profit_target - current_price) / current_price * 100
+            days_remaining = self.config['max_holding_days'] - holding_days
             
-            # Check exit conditions
-            exit_reason = None
+            print(f"\n{'─'*60}")
+            print(f"📊 POSITION ANALYSIS: {ticker}")
+            print('─'*60)
+            print(f"\n💼 Position Details:")
+            print(f"   Entry Price:      ${entry_price:.2f}")
+            print(f"   Current Price:    ${current_price:.2f}")
+            print(f"   Shares:           {shares}")
+            print(f"   Position Value:   ${current_value:,.2f}")
+            print(f"   Unrealized P&L:   ${unrealized_pnl:,.2f} ({current_return:+.1f}%)")
+            print(f"   Holding Period:   {holding_days} days")
             
+            print(f"\n🎯 Exit Triggers:")
+            
+            # Check stop loss
             if current_price <= stop_loss:
+                print(f"   ❌ STOP LOSS HIT!")
+                print(f"      Current: ${current_price:.2f} <= Stop: ${stop_loss:.2f}")
                 exit_reason = f"Stop Loss Hit (${current_price:.2f} <= ${stop_loss:.2f})"
-            elif current_price >= profit_target:
-                exit_reason = f"Profit Target Hit (${current_price:.2f} >= ${profit_target:.2f})"
-            elif holding_days >= self.config['max_holding_days']:
-                exit_reason = f"Max Holding Period ({holding_days} days)"
-            elif current_return <= -self.config['max_drawdown_position'] * 100:
-                exit_reason = f"Max Drawdown ({current_return:.1f}%)"
+            elif stop_distance < 5:
+                print(f"   ⚠️  NEAR STOP: {stop_distance:.1f}% away (${stop_loss:.2f})")
+            else:
+                print(f"   ✅ Stop Loss:     ${stop_loss:.2f} ({stop_distance:.1f}% away)")
             
-            if exit_reason:
-                print(f" [!] EXIT TRIGGERED: {exit_reason}")
+            # Check profit target
+            if current_price >= profit_target:
+                print(f"   ✅ PROFIT TARGET HIT!")
+                print(f"      Current: ${current_price:.2f} >= Target: ${profit_target:.2f}")
+                exit_reason = f"Profit Target Hit (${current_price:.2f} >= ${profit_target:.2f})"
+            elif target_distance < 5:
+                print(f"   🎯 NEAR TARGET: {target_distance:.1f}% away (${profit_target:.2f})")
+            else:
+                print(f"   ○  Profit Target: ${profit_target:.2f} ({target_distance:+.1f}% away)")
+            
+            # Check holding period
+            if holding_days >= self.config['max_holding_days']:
+                print(f"   ⏰ MAX HOLDING PERIOD REACHED!")
+                print(f"      Held: {holding_days} days >= Max: {self.config['max_holding_days']} days")
+                exit_reason = f"Max Holding Period ({holding_days} days)"
+            elif days_remaining <= 7:
+                print(f"   ⚠️  EXPIRING SOON: {days_remaining} days remaining")
+            else:
+                print(f"   ○  Time Remaining: {days_remaining} days")
+            
+            # Check max drawdown
+            if current_return <= -self.config['max_drawdown_position'] * 100:
+                print(f"   ❌ MAX DRAWDOWN TRIGGERED!")
+                print(f"      Return: {current_return:.1f}% <= Max: {-self.config['max_drawdown_position']*100:.1f}%")
+                exit_reason = f"Max Drawdown ({current_return:.1f}%)"
+            elif current_return < -10:
+                print(f"   ⚠️  SIGNIFICANT LOSS: {current_return:.1f}%")
+            else:
+                print(f"   ○  Drawdown Check: {current_return:+.1f}% (OK)")
+            
+            # Performance status
+            print(f"\n📈 Performance Status:")
+            if current_return > 10:
+                print(f"   🚀 STRONG GAINS: {current_return:+.1f}%")
+            elif current_return > 0:
+                print(f"   ✅ PROFITABLE: {current_return:+.1f}%")
+            elif current_return > -5:
+                print(f"   ⚠️  SLIGHT LOSS: {current_return:.1f}%")
+            else:
+                print(f"   ❌ UNDERWATER: {current_return:.1f}%")
+            
+            if 'exit_reason' in locals() and exit_reason:
+                print(f"\n🔔 EXIT DECISION: {exit_reason}")
                 exits.append((ticker, exit_reason))
+                del exit_reason
         
         # Execute exits
-        for ticker, reason in exits:
-            self.execute_sell(ticker, reason=reason)
+        if exits:
+            print(f"\n{'='*60}")
+            print(f"⚠️  EXECUTING {len(exits)} EXIT(S)")
+            print('='*60)
+            for ticker, reason in exits:
+                self.execute_sell(ticker, reason=reason)
+        else:
+            print(f"\n{'='*60}")
+            print("✅ ALL POSITIONS WITHIN RISK PARAMETERS")
+            print('='*60)
     
     def process_buy_signals(self, signals_file='stock_analysis_*.json'):
         """
