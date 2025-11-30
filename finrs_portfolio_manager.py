@@ -279,10 +279,14 @@ class FinRSPortfolioManager:
         final_size_pct = base_size_pct * vol_adjustment * correlation_penalty * signal_adjustment
         final_size_pct = min(final_size_pct, self.config['max_position_pct'])
         
-        # 8. Calculate shares
+        # 8. Calculate shares (fractional shares supported)
         position_value = total_value * final_size_pct
-        shares = int(position_value / current_price)
+        shares = position_value / current_price
         total_cost = shares * current_price
+        
+        # Round to 4 decimal places for fractional shares
+        shares = round(shares, 4)
+        total_cost = round(total_cost, 2)
         
         print(f"\n💡 FINAL POSITION SIZING CALCULATION:")
         print(f"   Base Size:        {base_size_pct:.1%}")
@@ -294,7 +298,7 @@ class FinRSPortfolioManager:
         print(f"")
         print(f"   Position Value:   ${position_value:,.2f}")
         print(f"   Price per Share:  ${current_price:.2f}")
-        print(f"   Shares to Buy:    {shares}")
+        print(f"   Shares to Buy:    {shares} (fractional)")
         print(f"   Total Cost:       ${total_cost:,.2f}")
         print(f"   Remaining Cash:   ${available_cash - total_cost:,.2f}")
         print('─'*60)
@@ -387,8 +391,8 @@ class FinRSPortfolioManager:
         # Calculate position size
         shares = self.calculate_position_size(ticker, current_price, signal_strength)
         
-        if shares == 0:
-            print(f" [!] Position size is 0 - skipping")
+        if shares < 0.0001:  # Minimum fractional share
+            print(f" [!] Position size too small - skipping")
             return False
         
         # Calculate costs
@@ -396,12 +400,13 @@ class FinRSPortfolioManager:
         
         if total_cost > self.portfolio['cash']:
             # Reduce shares to fit available cash
-            shares = int(self.portfolio['cash'] / current_price)
+            shares = self.portfolio['cash'] / current_price
+            shares = round(shares, 4)
             total_cost = shares * current_price
             print(f" [!] Insufficient cash - reducing to {shares} shares")
         
-        if shares == 0:
-            print(f" [!] Insufficient cash for even 1 share")
+        if shares < 0.0001:
+            print(f" [!] Insufficient cash for minimum fractional share")
             return False
         
         # Calculate stop loss and profit target
@@ -806,7 +811,7 @@ class FinRSPortfolioManager:
                 
                 holding_days = (datetime.now() - datetime.fromisoformat(pos['entry_date'])).days
                 
-                print(f"\n   {ticker}: {shares} shares @ ${current_price:.2f}")
+                print(f"\n   {ticker}: {shares:.4f} shares @ ${current_price:.2f}")
                 print(f"   Entry: ${entry_price:.2f} | Current: ${current_price:.2f}")
                 print(f"   Value: ${position_value:,.2f} | P&L: ${pnl:,.2f} ({pnl_pct:+.1f}%)")
                 print(f"   Stop: ${pos['stop_loss']:.2f} | Target: ${pos['profit_target']:.2f}")
