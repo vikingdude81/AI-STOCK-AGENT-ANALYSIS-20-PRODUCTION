@@ -62,3 +62,12 @@ args = "python main.py growth"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python finrs_portfolio_manager.py"
+
+[[workflows.workflow]]
+name = "Explore LiveTradeBench"
+author = 36638543
+mode = "sequential"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python explore_livetradebench.py"
