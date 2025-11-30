@@ -6,6 +6,7 @@ import shutil
 from datetime import datetime, timedelta
 import os
 from pathlib import Path
+import networkx as nx
 
 # ==============================================================================
 # FinRS Portfolio Manager v2.0 - Advanced Production-Ready
@@ -78,6 +79,7 @@ class FinRSPortfolioManager:
             'max_holding_days': 90,          # Max 90-day holding period
             'max_drawdown_position': 0.15,   # Exit if position down 15%
             'bear_market_penalty': 0.50,     # Cut sizes by 50% in bear market
+            'graph_correlation_threshold': 0.60,  # Edge threshold for clustering
         }
 
     # ==========================================================================
@@ -201,6 +203,101 @@ class FinRSPortfolioManager:
         except:
             pass
         return 0.50  # Conservative fallback
+
+    # ==========================================================================
+    # MARKET GRAPH CLUSTERING (From arXiv:2511.21305)
+    # ==========================================================================
+
+    def cluster_candidates_by_correlation(self, candidates, signals_dict):
+        """
+        Build correlation graph and select representative assets from each cluster.
+        
+        Args:
+            candidates: List of ticker symbols
+            signals_dict: Dictionary mapping tickers to their signal data
+            
+        Returns:
+            List of selected tickers (one per cluster)
+        """
+        if len(candidates) <= 1:
+            return candidates
+            
+        print(f"\n{'='*60}")
+        print(">>> GRAPH-BASED DIVERSIFICATION FILTER <<<")
+        print('='*60)
+        print(f"\n📊 Analyzing {len(candidates)} candidates for correlation clusters...")
+        
+        # Build correlation graph
+        G = nx.Graph()
+        G.add_nodes_from(candidates)
+        
+        # Add edges for high correlations
+        edge_count = 0
+        for i, ticker1 in enumerate(candidates):
+            if ticker1 not in self.correlation_matrix.columns:
+                continue
+                
+            for ticker2 in candidates[i+1:]:
+                if ticker2 not in self.correlation_matrix.columns:
+                    continue
+                    
+                try:
+                    corr = self.correlation_matrix.loc[ticker1, ticker2]
+                    if corr >= self.config['graph_correlation_threshold']:
+                        G.add_edge(ticker1, ticker2, weight=corr)
+                        edge_count += 1
+                        print(f"   🔗 Edge: {ticker1} ↔ {ticker2} (ρ={corr:.2f})")
+                except:
+                    continue
+        
+        # Find connected components (clusters)
+        clusters = list(nx.connected_components(G))
+        
+        print(f"\n📍 Identified {len(clusters)} cluster(s) from {edge_count} correlation edge(s)")
+        
+        # Select best representative from each cluster
+        selected = []
+        
+        for cluster_idx, cluster in enumerate(clusters, 1):
+            cluster_list = list(cluster)
+            
+            print(f"\n🎯 Cluster {cluster_idx}: {cluster_list}")
+            
+            if len(cluster_list) == 1:
+                selected.append(cluster_list[0])
+                print(f"   ✅ Selected: {cluster_list[0]} (standalone)")
+                continue
+            
+            # Rank by: 1) Technical Score, 2) ML Confidence, 3) Signal Strength
+            scores = {}
+            
+            for ticker in cluster_list:
+                signal = signals_dict.get(ticker, {})
+                tech_score = signal.get('technical_score', 0)
+                ml_conf = signal.get('agents', {}).get('dynamic_ml', {}).get('confidence', 0)
+                
+                # Combined score (prioritize technical agreement)
+                composite_score = (tech_score * 100) + ml_conf
+                scores[ticker] = composite_score
+                
+                print(f"   📊 {ticker}: Tech={tech_score}/3, ML={ml_conf:.1%} → Score={composite_score:.1f}")
+            
+            # Select best
+            best_ticker = max(scores, key=scores.get)
+            selected.append(best_ticker)
+            
+            rejected = [t for t in cluster_list if t != best_ticker]
+            print(f"   ✅ Selected: {best_ticker} (score={scores[best_ticker]:.1f})")
+            print(f"   ❌ Rejected: {rejected} (redundant exposure)")
+        
+        print(f"\n{'='*60}")
+        print(f"🎯 GRAPH FILTER RESULTS:")
+        print(f"   Input: {len(candidates)} candidates")
+        print(f"   Output: {len(selected)} diversified picks")
+        print(f"   Reduction: {len(candidates) - len(selected)} redundant positions eliminated")
+        print('='*60)
+        
+        return selected
 
     # ==========================================================================
     # ADVANCED POSITION SIZING (Regime + Matrix Aware)
@@ -565,7 +662,7 @@ class FinRSPortfolioManager:
     # ==========================================================================
 
     def process_buy_signals(self, signals_file='stock_analysis_*.json'):
-        """Process buy signals with batch data pre-fetching"""
+        """Process buy signals with graph clustering and batch data pre-fetching"""
         from glob import glob
 
         print(f"\n{'='*60}")
@@ -599,12 +696,19 @@ class FinRSPortfolioManager:
         # Update portfolio value using cached prices
         self.update_portfolio_value()
 
-        # Process each signal
-        for signal in buy_signals:
-            ticker = signal['ticker']
+        # GRAPH CLUSTERING: Filter candidates to remove redundant exposure
+        signals_dict = {sig['ticker']: sig for sig in buy_signals}
+        filtered_candidates = self.cluster_candidates_by_correlation(candidates, signals_dict)
+
+        # Process only the filtered signals
+        for ticker in filtered_candidates:
+            if ticker not in signals_dict:
+                continue
+                
+            signal = signals_dict[ticker]
             technical_score = signal.get('technical_score', 1.0)
             signal_strength = min(technical_score / 3.0, 1.0)
-            reason = f"Agent Score: {technical_score}/3"
+            reason = f"Agent Score: {technical_score}/3 | Graph-Selected"
 
             self.execute_buy(ticker, signal_strength=signal_strength, reason=reason)
 
