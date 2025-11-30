@@ -24,7 +24,7 @@ class FinRSPortfolioManager:
     Manages positions, sizing, exits, and performance tracking.
     """
     
-    def __init__(self, initial_cash=100000, portfolio_file='finrs_portfolio.json',
+    def __init__(self, initial_cash=1000, portfolio_file='finrs_portfolio.json',
                  trade_history_file='finrs_trade_history.json',
                  performance_file='finrs_performance.json'):
         """
