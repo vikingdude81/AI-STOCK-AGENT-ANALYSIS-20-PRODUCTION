@@ -823,7 +823,7 @@ def main():
     """Main entry point for FinRS Portfolio Manager"""
     
     # Initialize manager
-    manager = FinRSPortfolioManager(initial_cash=100000)
+    manager = FinRSPortfolioManager(initial_cash=1000)
     
     # Run daily workflow
     manager.run_daily_workflow()
