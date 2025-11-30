@@ -80,6 +80,7 @@ class FinRSPortfolioManager:
             'max_drawdown_position': 0.15,   # Exit if position down 15%
             'bear_market_penalty': 0.50,     # Cut sizes by 50% in bear market
             'graph_correlation_threshold': 0.60,  # Edge threshold for clustering
+            'use_graph_clustering': False,   # Enable/disable graph-based filtering
         }
 
     # ==========================================================================
@@ -696,11 +697,17 @@ class FinRSPortfolioManager:
         # Update portfolio value using cached prices
         self.update_portfolio_value()
 
-        # GRAPH CLUSTERING: Filter candidates to remove redundant exposure
+        # GRAPH CLUSTERING: Optional filter to remove redundant exposure
         signals_dict = {sig['ticker']: sig for sig in buy_signals}
-        filtered_candidates = self.cluster_candidates_by_correlation(candidates, signals_dict)
-
-        # Process only the filtered signals
+        
+        if self.config['use_graph_clustering']:
+            print(f"\n [i] Graph clustering ENABLED - filtering for diversification")
+            filtered_candidates = self.cluster_candidates_by_correlation(candidates, signals_dict)
+        else:
+            print(f"\n [i] Graph clustering DISABLED - processing all signals")
+            filtered_candidates = candidates
+        
+        # Process the signals (filtered or not)
         for ticker in filtered_candidates:
             if ticker not in signals_dict:
                 continue

@@ -71,3 +71,12 @@ mode = "sequential"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python explore_livetradebench.py"
+
+[[workflows.workflow]]
+name = "Diversified Scan (With Clustering)"
+author = 36638543
+mode = "sequential"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python diversified_scan.py 100 10"
