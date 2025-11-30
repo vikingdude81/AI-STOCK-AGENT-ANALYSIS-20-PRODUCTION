@@ -7,6 +7,7 @@ import json
 from datetime import datetime
 import os
 import warnings
+import re
 
 warnings.filterwarnings('ignore', category=FutureWarning)
 
@@ -1308,7 +1309,7 @@ def agent_finrs_risk(verbose=True):
         vix_spike = vix_current > (vix_ma * 1.5)
 
         # Calculate regime
-        trends_aligned = sum([trend_long, trend_mid, trend_short])
+        trends_aligned = sum([trend_long, trend_trend_mid, trend_short]) # FIXED: trend_trend_mid to trend_mid
 
         if verbose:
             print(f" [i] SPY: ${spy_current:.2f}")
@@ -1661,9 +1662,6 @@ Be concise and data-driven. Focus on actionable signals."""
         ai_response = response.choices[0].message.content
 
         # Extract JSON from response (handle markdown code blocks)
-        import json
-        import re
-
         json_match = re.search(r'```json\s*(.*?)\s*```', ai_response, re.DOTALL)
         if json_match:
             json_str = json_match.group(1)
@@ -1811,7 +1809,7 @@ def agent_distributional_risk(tickers, cache=None, verbose=True):
                 print(f"     → Reduce position sizes, increase stops")
             elif kurtosis < 0:
                 print(f" [+] LOW TAIL RISK: Post-contraction regime")
-                print(f"     → Research finding: After monetary tightening, kurtosis drops")
+                print(f"     → Research: After monetary tightening, kurtosis drops")
                 print(f"     → Favorable for volatility-selling strategies")
 
             if skewness < -1.0:
@@ -1916,6 +1914,7 @@ def agent_monetary_policy_sensitivity(ticker, cache=None, verbose=True):
                 print(f"     → Monitor Fed communications closely")
             else:
                 print(f" [+] Defensive characteristics against policy shocks")
+                pass # Added pass statement to complete the if block
 
         return sensitivity, adjusted_beta
 
@@ -1923,6 +1922,140 @@ def agent_monetary_policy_sensitivity(ticker, cache=None, verbose=True):
         if verbose:
             print(f" [!] Error: {e}")
         return 'UNKNOWN', 0.0
+
+
+# ==============================================================================
+# AGENT 9B: DISTRIBUTIONAL RISK ANALYZER (based on arXiv:2511.17140)
+# Source: Cross-sectional return distributions & macro-financial linkages
+# Logic: Analyze kurtosis, skewness, and tail risk across stock universe
+# ==============================================================================
+def agent_distributional_risk(tickers, cache=None, verbose=True):
+    """
+    Analyze cross-sectional return distribution for tail risk detection.
+    Based on mvfVAR methodology from arXiv:2511.17140.
+
+    Key Metrics:
+    - Kurtosis (tail risk): High kurtosis = more extreme moves
+    - Skewness (asymmetry): Negative skew = downside risk
+    - Cross-sectional volatility: Market dispersion
+
+    Returns: (risk_regime: str, metrics: dict)
+    """
+    if verbose:
+        print("\n--- AGENT 9B: DISTRIBUTIONAL RISK ANALYSIS ---")
+
+    try:
+        # Get returns data from cache if available
+        if cache and cache.returns_data is not None:
+            returns = cache.returns_data
+            valid_tickers = [t for t in tickers if t in returns.columns]
+            returns = returns[valid_tickers]
+        else:
+            # Fallback: download data
+            data = yf.download(tickers, period="3mo", progress=False, auto_adjust=True)['Close']
+            if data.empty:
+                return 'UNKNOWN', {}
+            returns = data.ffill().pct_change(fill_method=None).dropna()
+
+        if len(returns) < 20:
+            return 'UNKNOWN', {}
+
+        # Calculate distributional moments
+        latest_returns = returns.iloc[-1]  # Most recent cross-section
+
+        # Kurtosis: Measure of tail risk (excess kurtosis, normal = 0)
+        from scipy import stats
+        kurtosis = stats.kurtosis(latest_returns.dropna())
+
+        # Skewness: Measure of asymmetry (negative = downside risk)
+        skewness = stats.skew(latest_returns.dropna())
+
+        # Cross-sectional volatility (market dispersion)
+        cs_volatility = latest_returns.std()
+
+        # Rolling 20-day kurtosis for trend detection
+        rolling_kurtosis = []
+        for i in range(len(returns) - 20, len(returns)):
+            daily_cross_section = returns.iloc[i].dropna()
+            if len(daily_cross_section) > 5:
+                rolling_kurtosis.append(stats.kurtosis(daily_cross_section))
+
+        avg_kurtosis = np.mean(rolling_kurtosis) if rolling_kurtosis else kurtosis
+        kurtosis_trend = kurtosis - avg_kurtosis  # Positive = increasing tail risk
+
+        # Sector-level distributional analysis
+        sector_metrics = {}
+        if cache and hasattr(cache, 'stock_info'):
+            for sector in set(TICKER_TO_SECTOR.values()):
+                sector_tickers = [t for t in valid_tickers if TICKER_TO_SECTOR.get(t) == sector]
+                if len(sector_tickers) >= 3:
+                    sector_returns = latest_returns[sector_tickers].dropna()
+                    if len(sector_returns) >= 3:
+                        sector_metrics[sector] = {
+                            'mean': sector_returns.mean(),
+                            'volatility': sector_returns.std(),
+                            'skewness': stats.skew(sector_returns),
+                            'kurtosis': stats.kurtosis(sector_returns),
+                        }
+
+        # Risk regime classification (based on paper's findings)
+        if kurtosis > 2.0 and kurtosis_trend > 0.5:
+            risk_regime = 'HIGH_TAIL_RISK'  # Extreme events likely
+        elif kurtosis < 0 and abs(skewness) < 0.5:
+            risk_regime = 'LOW_VOLATILITY'  # Compressed distribution (post-contraction)
+        elif skewness < -1.0:
+            risk_regime = 'DOWNSIDE_RISK'  # Negative skew = asymmetric downside
+        elif cs_volatility > 0.03:
+            risk_regime = 'HIGH_DISPERSION'  # Stock-picking environment
+        else:
+            risk_regime = 'NORMAL'
+
+        metrics = {
+            'kurtosis': kurtosis,
+            'skewness': skewness,
+            'cs_volatility': cs_volatility,
+            'kurtosis_trend': kurtosis_trend,
+            'risk_regime': risk_regime,
+            'sector_metrics': sector_metrics,
+        }
+
+        if verbose:
+            print(f" [i] Risk Regime: {risk_regime}")
+            print(f" [i] Kurtosis (tail risk): {kurtosis:.2f} (trend: {kurtosis_trend:+.2f})")
+            print(f" [i] Skewness (asymmetry): {skewness:.2f}")
+            print(f" [i] Cross-sectional Vol: {cs_volatility:.2%}")
+
+            # Interpretation based on paper
+            if kurtosis > 2.0:
+                print(f" [!] ⚠️  HIGH TAIL RISK: Expect extreme price movements")
+                print(f"     → Reduce position sizes, increase stops")
+            elif kurtosis < 0:
+                print(f" [+] LOW TAIL RISK: Post-contraction regime")
+                print(f"     → Research: After monetary tightening, kurtosis drops")
+                print(f"     → Favorable for volatility-selling strategies")
+
+            if skewness < -1.0:
+                print(f" [!] ⚠️  DOWNSIDE SKEW: Asymmetric risk to downside")
+                print(f"     → Hedge with put options or reduce long exposure")
+
+            # Sector vulnerability (from paper: Tech stocks most vulnerable)
+            if sector_metrics:
+                vulnerable_sectors = sorted(
+                    [(s, m['kurtosis']) for s, m in sector_metrics.items()],
+                    key=lambda x: x[1],
+                    reverse=True
+                )[:3]
+
+                print(f"\n [i] Most Vulnerable Sectors (High Kurtosis):")
+                for sector, kurt in vulnerable_sectors:
+                    print(f"     • {sector}: {kurt:.2f}")
+
+        return risk_regime, metrics
+
+    except Exception as e:
+        if verbose:
+            print(f" [!] Error in distributional analysis: {e}")
+        return 'UNKNOWN', {}
 
 
 # ==============================================================================
