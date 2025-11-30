@@ -51,9 +51,9 @@ class FinRSPortfolioManager:
         
         # Risk management parameters
         self.config = {
-            'max_position_pct': 0.20,        # Max 20% per position
+            'max_position_pct': 0.30,        # Max 30% per position (increased for concentrated portfolio)
             'max_total_exposure': 1.0,       # Max 100% deployed
-            'volatility_target': 0.15,       # 15% annualized vol target
+            'volatility_target': 0.50,       # 50% annualized vol target (increased for growth stocks)
             'max_correlation': 0.7,          # Avoid highly correlated positions
             'trailing_stop_atr': 2.0,        # 2x ATR trailing stop
             'profit_target_pct': 0.20,       # 20% profit target
