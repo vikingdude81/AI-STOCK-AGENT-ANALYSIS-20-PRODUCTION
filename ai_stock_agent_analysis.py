@@ -86,39 +86,39 @@ def get_fmp_fundamentals(ticker):
     """
     Fetch fundamental data from Financial Modeling Prep API.
     Requires FMP_API_KEY environment variable.
-    
+
     Returns: dict with 'price', 'fcf', 'shares', 'market_cap'
     """
     if not FMP_API_KEY:
         return None
-    
+
     try:
         import requests
-        
+
         # Get key metrics
         url = f"https://financialmodelingprep.com/api/v3/key-metrics/{ticker}?apikey={FMP_API_KEY}"
         response = requests.get(url, timeout=5)
-        
+
         if response.status_code != 200:
             return None
-        
+
         data = response.json()
         if not data:
             return None
-        
+
         latest = data[0]
-        
+
         # Get quote for current price
         quote_url = f"https://financialmodelingprep.com/api/v3/quote/{ticker}?apikey={FMP_API_KEY}"
         quote_response = requests.get(quote_url, timeout=5)
-        
+
         if quote_response.status_code != 200:
             return None
-        
+
         quote = quote_response.json()
         if not quote:
             return None
-        
+
         return {
             'price': quote[0].get('price'),
             'fcf': latest.get('freeCashFlowPerShare', 0) * latest.get('numberOfShares', 0),
@@ -168,60 +168,60 @@ class DataCache:
     Centralized cache for stock data to eliminate redundant API calls.
     Pre-fetches all stock info and price data once at pipeline start.
     """
-    
+
     def __init__(self):
         self.stock_info = {}
         self.price_data = None
         self.correlation_matrix = None
         self.returns_data = None
         self._prefetched = False
-    
+
     def prefetch(self, tickers, verbose=True):
         """
         Optimized batch download with parallel processing and better error handling.
         """
         from concurrent.futures import ThreadPoolExecutor, as_completed
-        
+
         valid_tickers = [t for t in tickers if t not in EXCLUDED_TICKERS]
-        
+
         if verbose:
             print(f"\n--- DATA CACHE: Pre-fetching {len(valid_tickers)} stocks (optimized) ---")
-        
+
         try:
             # Download price data (yfinance handles this efficiently)
             if verbose:
                 print(f" [i] Batch downloading 1-year price history...")
             self.price_data = yf.download(
-                valid_tickers, 
-                period="1y", 
-                progress=False, 
+                valid_tickers,
+                period="1y",
+                progress=False,
                 auto_adjust=True,
                 threads=True,
                 timeout=CONFIG['performance']['timeout']
             )['Close']
-            
+
             if self.price_data.empty:
                 if verbose:
                     print(" [!] Warning: No price data downloaded")
                 return
-            
+
             self.price_data = self.price_data.ffill()
             self.returns_data = self.price_data.pct_change(fill_method=None).dropna()
-            
+
             if len(self.returns_data) > 10:
                 self.correlation_matrix = self.returns_data.corr()
-            
+
             # Parallel fetch of fundamental data
             if verbose:
                 print(f" [i] Fetching fundamental data (parallel)...")
-            
+
             if CONFIG['performance']['parallel_downloads']:
                 with ThreadPoolExecutor(max_workers=CONFIG['performance']['max_workers']) as executor:
                     future_to_ticker = {
-                        executor.submit(self._fetch_info_safe, ticker): ticker 
+                        executor.submit(self._fetch_info_safe, ticker): ticker
                         for ticker in valid_tickers
                     }
-                    
+
                     completed = 0
                     for future in as_completed(future_to_ticker):
                         ticker = future_to_ticker[future]
@@ -239,16 +239,16 @@ class DataCache:
                     self.stock_info[ticker] = self._fetch_info_safe(ticker)
                     if verbose and (i + 1) % 20 == 0:
                         print(f" [i] Info progress: {i+1}/{len(valid_tickers)}")
-            
+
             self._prefetched = True
             if verbose:
                 print(f" [+] Cache ready: {len(self.stock_info)} stocks with info, "
                       f"{len(self.price_data.columns) if self.price_data is not None else 0} with prices")
-                
+
         except Exception as e:
             if verbose:
                 print(f" [!] Cache prefetch error: {e}")
-    
+
     def _fetch_info_safe(self, ticker):
         """Safely fetch stock info with timeout"""
         try:
@@ -256,7 +256,7 @@ class DataCache:
             return stock.info
         except Exception:
             return {}
-    
+
     def get_info(self, ticker):
         """Get cached stock info or fetch if not cached"""
         if ticker in self.stock_info:
@@ -267,7 +267,7 @@ class DataCache:
             return info
         except Exception:
             return {}
-    
+
     def get_price_history(self, ticker, days=None):
         """Get price history from cache, optionally sliced to N days"""
         if self.price_data is None or ticker not in self.price_data.columns:
@@ -277,12 +277,12 @@ class DataCache:
                 return data
             except Exception:
                 return pd.DataFrame()
-        
+
         prices = self.price_data[ticker].dropna()
         if days and len(prices) > days:
             prices = prices.iloc[-days:]
         return prices
-    
+
     def get_returns(self, tickers=None):
         """Get returns data for specified tickers or all"""
         if self.returns_data is None:
@@ -291,7 +291,7 @@ class DataCache:
             return self.returns_data
         valid = [t for t in tickers if t in self.returns_data.columns]
         return self.returns_data[valid] if valid else pd.DataFrame()
-    
+
     def get_correlation(self, ticker1, ticker2):
         """Get correlation between two tickers from cached matrix"""
         if self.correlation_matrix is None:
@@ -325,11 +325,11 @@ def get_nasdaq100_tickers():
 def get_growth_stocks(rotation_index=0, limit=None):
     """
     High-growth small/mid cap stocks (curated watchlist + user watchlist from TradingView)
-    
+
     Args:
         rotation_index: Index for rotating through stock lists (0-4)
         limit: Maximum number of stocks to return (None = all)
-    
+
     Returns:
         List of stock tickers
     """
@@ -338,7 +338,7 @@ def get_growth_stocks(rotation_index=0, limit=None):
         0: {  # High Priority Growth
             'name': 'High Priority Growth',
             'stocks': [
-                'PLTR', 'SOFI', 'HOOD', 'COIN', 'DKNG', 'SNOW', 'CRWD', 'DDOG', 
+                'PLTR', 'SOFI', 'HOOD', 'COIN', 'DKNG', 'SNOW', 'CRWD', 'DDOG',
                 'NET', 'ZS', 'SHOP', 'DASH', 'UBER', 'ABNB', 'RBLX', 'PATH',
                 'BILL', 'UPST', 'AFRM', 'OKTA'
             ]
@@ -346,7 +346,7 @@ def get_growth_stocks(rotation_index=0, limit=None):
         1: {  # User Watchlist
             'name': 'User TradingView Watchlist',
             'stocks': [
-                'TSLA', 'NVDA', 'AMD', 'ASTS', 'OKLO', 'ACHR', 'GLXY', 
+                'TSLA', 'NVDA', 'AMD', 'ASTS', 'OKLO', 'ACHR', 'GLXY',
                 'MSTR', 'MGTI', 'RXRX', 'SPCE', 'TCBP', 'LU', 'SIG',
                 'CLOV', 'HSBC', 'JPM', 'GOOGL', 'MSFT', 'AMZN'
             ]
@@ -354,7 +354,7 @@ def get_growth_stocks(rotation_index=0, limit=None):
         2: {  # Consumer & Lifestyle
             'name': 'Consumer & Lifestyle',
             'stocks': [
-                'HIMS', 'CROX', 'ULTA', 'FIVE', 'ELF', 'CAVA', 'ONON', 
+                'HIMS', 'CROX', 'ULTA', 'FIVE', 'ELF', 'CAVA', 'ONON',
                 'BIRD', 'BROS', 'DUOL', 'PYPL', 'SQ', 'TTD', 'SNAP',
                 'PINS', 'ROKU', 'NFLX', 'DIS', 'SBUX', 'NKE'
             ]
@@ -362,7 +362,7 @@ def get_growth_stocks(rotation_index=0, limit=None):
         3: {  # Enterprise SaaS
             'name': 'Enterprise SaaS',
             'stocks': [
-                'CRM', 'NOW', 'VEEV', 'DOCU', 'TWLO', 'ZM', 'MDB', 
+                'CRM', 'NOW', 'VEEV', 'DOCU', 'TWLO', 'ZM', 'MDB',
                 'ESTC', 'PAYC', 'ADBE', 'ORCL', 'WDAY', 'TEAM', 'ZI',
                 'FTNT', 'PANW', 'S', 'DOCN', 'CFLT', 'GTLB'
             ]
@@ -376,18 +376,18 @@ def get_growth_stocks(rotation_index=0, limit=None):
             ]
         }
     }
-    
+
     # Get the rotation group
     group_index = rotation_index % len(rotation_groups)
     selected_group = rotation_groups[group_index]
     stocks = selected_group['stocks']
-    
+
     if limit:
         stocks = stocks[:limit]
-    
+
     print(f" [i] Selected rotation group {group_index}: {selected_group['name']}")
     print(f" [i] Scanning {len(stocks)} stocks from this group")
-    
+
     return stocks
 
 def get_value_stocks():
@@ -422,7 +422,7 @@ def get_custom_universe(source='growth'):
         'financial': lambda: get_sector_etf_holdings('financial'),
         'energy': lambda: get_sector_etf_holdings('energy'),
     }
-    
+
     if source in sources:
         return sources[source]() if callable(sources[source]) else sources[source]
     return get_growth_stocks()  # Default
@@ -435,38 +435,38 @@ def get_custom_universe(source='growth'):
 def agent_alchemy_screen(tickers, cache=None, verbose=True):
     """
     Screen stocks using Alchemy methodology (Yartseva 2025).
-    
+
     Criteria:
     - Small/Mid Cap (< max_market_cap)
     - High FCF Yield (> min_fcf_yield)
     - Efficient growth (asset growth < earnings growth)
-    
+
     Args:
         tickers: List of stock tickers to screen
         cache: Optional DataCache instance for efficiency
         verbose: Print progress
-    
+
     Returns: List of candidate tickers with screening data
     """
     if verbose:
         print("\n--- AGENT 1: ALCHEMY SCREENING ---")
         print(f" [i] Scanning {len(tickers)} stocks...")
-    
+
     candidates = []
     screening_data = []
-    
+
     valid_tickers = [t for t in tickers if t not in EXCLUDED_TICKERS]
-    
+
     for i, t in enumerate(valid_tickers):
         try:
             if verbose and i > 0 and i % 10 == 0:
                 print(f" [i] Progress: {i}/{len(valid_tickers)} scanned...")
-            
+
             info = cache.get_info(t) if cache else yf.Ticker(t).info
-            
+
             if not info or 'marketCap' not in info:
                 continue
-            
+
             mcap = info.get('marketCap', 0)
             if mcap == 0 or mcap > CONFIG['alchemy']['max_market_cap']:
                 continue
@@ -489,16 +489,16 @@ def agent_alchemy_screen(tickers, cache=None, verbose=True):
                 'sector': info.get('sector', 'Unknown'),
                 'industry': info.get('industry', 'Unknown'),
             })
-            
+
             if verbose:
                 print(f" [+] Passed Alchemy: {t} (FCF Yield: {fcf_yield:.1%}, MCap: ${mcap/1e9:.1f}B)")
-                
+
         except Exception:
             continue
-    
+
     if verbose:
         print(f" [i] Alchemy Complete: {len(candidates)}/{len(valid_tickers)} passed")
-    
+
     return candidates, screening_data
 
 # ==============================================================================
@@ -510,25 +510,25 @@ def agent_tepper_valuation(ticker, cache=None, verbose=True):
     """
     Reverse DCF valuation to find implied growth rate.
     Buy signal if market expects company to shrink or barely grow.
-    
+
     Args:
         ticker: Stock ticker
         cache: Optional DataCache instance
         verbose: Print progress
-    
+
     Returns: (pass: bool, implied_growth: float)
     """
     if verbose:
         print(f"--- AGENT 2: TEPPER VALUATION ({ticker}) ---")
-    
+
     try:
         info = cache.get_info(ticker) if cache else yf.Ticker(ticker).info
         stock = yf.Ticker(ticker) if not cache else None
-        
+
         price = info.get('currentPrice')
         fcf = info.get('freeCashFlow')
         shares = info.get('sharesOutstanding')
-        
+
         if price is None:
             try:
                 if cache and cache.price_data is not None and ticker in cache.price_data.columns:
@@ -539,7 +539,7 @@ def agent_tepper_valuation(ticker, cache=None, verbose=True):
                         price = hist['Close'].iloc[-1]
             except:
                 pass
-        
+
         # Fallback: Try to calculate FCF from cash flow statement
         if fcf is None or shares is None:
             try:
@@ -552,7 +552,7 @@ def agent_tepper_valuation(ticker, cache=None, verbose=True):
                     ocf = cf.loc['Operating Cash Flow'].iloc[0] if 'Operating Cash Flow' in cf.index else 0
                     capex = cf.loc['Capital Expenditure'].iloc[0] if 'Capital Expenditure' in cf.index else 0
                     fcf = ocf - abs(capex)  # CapEx is usually negative
-                
+
                 # Get shares from balance sheet
                 if shares is None:
                     bs = stock.balance_sheet
@@ -560,7 +560,7 @@ def agent_tepper_valuation(ticker, cache=None, verbose=True):
                         shares = bs.loc['Ordinary Shares Number'].iloc[0]
             except:
                 pass
-        
+
         # Last resort: Try FMP API if available
         if (price is None or fcf is None or shares is None) and FMP_API_KEY:
             if verbose:
@@ -570,13 +570,13 @@ def agent_tepper_valuation(ticker, cache=None, verbose=True):
                 price = price or fmp_data.get('price')
                 fcf = fcf or fmp_data.get('fcf')
                 shares = shares or fmp_data.get('shares')
-        
+
         if price is None or fcf is None or shares is None:
             if verbose:
                 print(f" [!] Missing data for {ticker} (Price: {price is not None}, FCF: {fcf is not None}, Shares: {shares is not None})")
                 print(f" [i] TIP: Set FMP_API_KEY in Secrets for better data coverage (free at financialmodelingprep.com)")
             return False, None
-        
+
         # Also check for zero shares to avoid division by zero
         if shares == 0:
             if verbose:
@@ -585,24 +585,24 @@ def agent_tepper_valuation(ticker, cache=None, verbose=True):
 
         fcf_per_share = fcf / shares
         discount_rate = CONFIG['tepper']['discount_rate']
-        
+
         # Simple Reverse DCF Approximation (Perpetuity)
         # Price = FCF / (Discount - Growth)  ->  Growth = Discount - (FCF / Price)
         implied_growth = discount_rate - (fcf_per_share / price)
-        
+
         if verbose:
             print(f" [i] Market Implied Growth: {implied_growth:.2%}")
-        
+
         # Tepper Buy Signal: Market expects company to shrink or barely grow
         if implied_growth < CONFIG['tepper']['max_implied_growth']:
             if verbose:
                 print(" [+] Tepper Signal: Undervalued (Priced for failure).")
             return True, implied_growth
-            
+
     except Exception as e:
         if verbose:
             print(f" [!] Error: {e}")
-    
+
     return False, None
 
 # ==============================================================================
@@ -613,40 +613,40 @@ def agent_value_score(ticker, cache=None, verbose=True):
     """
     Calculate comprehensive value score using multiple metrics.
     Returns score 0-100 where higher = more undervalued.
-    
+
     Metrics:
     - P/E vs 5-year average
     - P/B vs sector median
     - EV/EBITDA vs industry
     - FCF yield vs historical
     - Price vs 52-week range
-    
+
     Args:
         ticker: Stock ticker
         cache: Optional DataCache instance
         verbose: Print progress
-    
+
     Returns: (value_score: float, metrics: dict)
     """
     if verbose:
         print(f"--- AGENT 2B: VALUE SCORE ({ticker}) ---")
-    
+
     try:
         info = cache.get_info(ticker) if cache else yf.Ticker(ticker).info
-        
+
         if cache and cache.price_data is not None and ticker in cache.price_data.columns:
             hist_series = cache.price_data[ticker].dropna()
             hist = pd.DataFrame({'Close': hist_series, 'Low': hist_series, 'High': hist_series})
         else:
             hist = yf.Ticker(ticker).history(period="1y")
-        
+
         if hist.empty or len(hist) < 10:
             return 0, {}
-        
+
         score = 0
         metrics = {}
         current_price = info.get('currentPrice', hist['Close'].iloc[-1])
-        
+
         # 1. P/E Ratio Analysis (20 points)
         pe = info.get('trailingPE')
         sector_pe = info.get('sectorPE', 20)  # Default sector P/E
@@ -657,7 +657,7 @@ def agent_value_score(ticker, cache=None, verbose=True):
             elif pe < sector_pe:
                 score += 10
                 metrics['pe_discount'] = f"{((sector_pe - pe) / sector_pe * 100):.1f}%"
-        
+
         # 2. Price-to-Book (20 points)
         pb = info.get('priceToBook')
         if pb and pb > 0:
@@ -667,7 +667,7 @@ def agent_value_score(ticker, cache=None, verbose=True):
             elif pb < 2.0:  # Reasonable valuation
                 score += 10
                 metrics['pb_ratio'] = f"{pb:.2f}"
-        
+
         # 3. FCF Yield (20 points)
         fcf = info.get('freeCashFlow')
         mcap = info.get('marketCap')
@@ -679,7 +679,7 @@ def agent_value_score(ticker, cache=None, verbose=True):
             elif fcf_yield > 0.05:  # >5% FCF yield
                 score += 10
                 metrics['fcf_yield'] = f"{fcf_yield:.1%}"
-        
+
         # 4. 52-Week Price Position (20 points)
         week52_low = hist['Low'].min()
         week52_high = hist['High'].max()
@@ -691,7 +691,7 @@ def agent_value_score(ticker, cache=None, verbose=True):
             elif price_position < 0.5:  # Below midpoint
                 score += 10
                 metrics['52w_position'] = f"{price_position:.1%} of range"
-        
+
         # 5. Earnings Yield vs Bond Yield (20 points)
         earnings_yield = 1 / pe if pe and pe > 0 else 0
         if earnings_yield > 0.10:  # >10% earnings yield (P/E < 10)
@@ -700,7 +700,7 @@ def agent_value_score(ticker, cache=None, verbose=True):
         elif earnings_yield > 0.06:  # >6% (P/E < 16.7)
             score += 10
             metrics['earnings_yield'] = f"{earnings_yield:.1%}"
-        
+
         # Calculate overall assessment
         if score >= 60:
             assessment = "DEEP VALUE"
@@ -710,18 +710,18 @@ def agent_value_score(ticker, cache=None, verbose=True):
             assessment = "FAIR VALUE"
         else:
             assessment = "OVERVALUED"
-        
+
         metrics['total_score'] = score
         metrics['assessment'] = assessment
-        
+
         if verbose:
             print(f" [i] Value Score: {score}/100 ({assessment})")
             for key, value in metrics.items():
                 if key not in ['total_score', 'assessment']:
                     print(f"     • {key}: {value}")
-        
+
         return score, metrics
-        
+
     except Exception as e:
         if verbose:
             print(f" [!] Error calculating value score: {e}")
@@ -737,33 +737,33 @@ def compute_coarse_grained_correlation(tickers, lookback="6mo", verbose=True):
     """
     Compute coarse-grained correlation matrix at sector level.
     Based on arXiv:2511.05463 methodology for simplifying correlation structures.
-    
+
     This reduces the N×N stock correlation matrix to an S×S sector matrix,
     where S is the number of sectors. This reveals macro-level relationships
     that individual stock correlations might miss.
-    
+
     Returns: (sector_corr_matrix, sector_returns, stock_sector_map)
     """
     if verbose:
         print("\n--- COARSE GRAIN CORRELATION ANALYSIS (arXiv:2511.05463) ---")
-    
+
     try:
         # Download price data
         data = yf.download(tickers, period=lookback, progress=False, auto_adjust=True)['Close']
-        
+
         if data.empty:
             return None, None, None
-        
+
         # Fill NaN values before calculating returns to avoid deprecation warning
         data = data.ffill()
         returns = data.pct_change(fill_method=None).dropna()
-        
+
         # Map stocks to sectors
         stock_sector_map = {}
         for ticker in tickers:
             if ticker in returns.columns:
                 stock_sector_map[ticker] = get_stock_sector(ticker)
-        
+
         # Group returns by sector
         sector_returns = {}
         for ticker, sector in stock_sector_map.items():
@@ -772,31 +772,31 @@ def compute_coarse_grained_correlation(tickers, lookback="6mo", verbose=True):
             if sector not in sector_returns:
                 sector_returns[sector] = []
             sector_returns[sector].append(returns[ticker])
-        
+
         # Compute sector-level returns (average of constituent stocks)
         sector_avg_returns = {}
         for sector, stock_returns_list in sector_returns.items():
             if stock_returns_list:
                 sector_df = pd.concat(stock_returns_list, axis=1)
                 sector_avg_returns[sector] = sector_df.mean(axis=1)
-        
+
         if not sector_avg_returns:
             return None, None, None
-        
+
         # Create sector returns DataFrame
         sector_df = pd.DataFrame(sector_avg_returns)
-        
+
         # Compute sector-level correlation matrix
         sector_corr = sector_df.corr()
-        
+
         if verbose:
             print(f" [i] Coarse-grained to {len(sector_corr)} sectors")
             # Show average inter-sector correlation
             avg_corr = sector_corr.values[np.triu_indices(len(sector_corr), k=1)].mean()
             print(f" [i] Average inter-sector correlation: {avg_corr:.3f}")
-        
+
         return sector_corr, sector_df, stock_sector_map
-        
+
     except Exception as e:
         if verbose:
             print(f" [!] Error in coarse graining: {e}")
@@ -807,41 +807,41 @@ def compute_extreme_coarse_grain(sector_corr, verbose=True):
     """
     Extreme coarse graining: Reduce to 2×2 matrix.
     Divides market into "Risk-On" vs "Risk-Off" blocks.
-    
+
     Based on arXiv:2511.05463's extreme coarse graining approach.
-    
+
     Returns: (risk_on_sectors, risk_off_sectors, block_correlation)
     """
     if sector_corr is None or sector_corr.empty:
         return None, None, None
-    
+
     try:
         # Filter to sectors we have (using module-level constants)
         available_sectors = list(sector_corr.columns)
         risk_on_available = [s for s in RISK_ON_SECTORS if s in available_sectors]
         risk_off_available = [s for s in RISK_OFF_SECTORS if s in available_sectors]
-        
+
         if not risk_on_available or not risk_off_available:
             return None, None, None
-        
+
         # Compute block correlations (2x2 matrix elements)
         # C_11: Risk-On to Risk-On
         c_11 = sector_corr.loc[risk_on_available, risk_on_available].values.mean()
-        # C_22: Risk-Off to Risk-Off  
+        # C_22: Risk-Off to Risk-Off
         c_22 = sector_corr.loc[risk_off_available, risk_off_available].values.mean()
         # C_12: Risk-On to Risk-Off (cross-block)
         c_12 = sector_corr.loc[risk_on_available, risk_off_available].values.mean()
-        
+
         block_corr = np.array([[c_11, c_12], [c_12, c_22]])
-        
+
         if verbose:
             print(f" [i] Extreme Coarse Grain (2×2):")
             print(f"     Risk-On↔Risk-On:  {c_11:.3f}")
             print(f"     Risk-Off↔Risk-Off: {c_22:.3f}")
             print(f"     Cross-Block:       {c_12:.3f}")
-        
+
         return risk_on_available, risk_off_available, block_corr
-        
+
     except Exception as e:
         if verbose:
             print(f" [!] Error in extreme coarse graining: {e}")
@@ -853,32 +853,32 @@ def get_sector_momentum_signal(target, sector_df, stock_sector_map, verbose=True
     """
     Get momentum signal based on sector-level analysis.
     Uses coarse-grained returns to determine sector trend.
-    
+
     Returns: (sector_signal: float, sector_name: str)
     """
     if sector_df is None or stock_sector_map is None:
         return 0, 'Unknown'
-    
+
     try:
         target_sector = stock_sector_map.get(target, 'Unknown')
-        
+
         if target_sector == 'Unknown' or target_sector not in sector_df.columns:
             return 0, target_sector
-        
+
         # Sector momentum (last 5 days)
         sector_return = sector_df[target_sector].iloc[-5:].sum()
-        
+
         # Sector relative strength (vs market average)
         market_avg = sector_df.mean(axis=1).iloc[-5:].sum()
         relative_strength = sector_return - market_avg
-        
+
         if verbose:
             print(f" [i] {target} Sector ({target_sector}):")
             print(f"     5-day Momentum: {sector_return:.3f}")
             print(f"     Relative Strength: {relative_strength:.3f}")
-        
+
         return sector_return, target_sector
-        
+
     except Exception as e:
         if verbose:
             print(f" [!] Error getting sector signal: {e}")
@@ -893,67 +893,67 @@ def agent_ricci_peers(target, universe, cache=None, verbose=True):
     """
     Find peer stocks using geometric curvature (Ricci Flow).
     Uses correlation triangles to identify true peer relationships.
-    
+
     Args:
         target: Target stock ticker
         universe: List of potential peer tickers
         cache: Optional DataCache instance (uses pre-computed correlation matrix)
         verbose: Print progress
-    
+
     Returns: List of peer tickers
     """
     if verbose:
         print(f"--- AGENT 3: RICCI COMMUNITY DETECTION ({target}) ---")
-    
+
     try:
         universe = [t for t in universe if t != target and t not in EXCLUDED_TICKERS]
         if not universe:
             return []
-        
+
         if cache and cache.correlation_matrix is not None and target in cache.correlation_matrix.columns:
             corr = cache.correlation_matrix
         else:
             tickers = [target] + universe
             data = yf.download(tickers, period=CONFIG['ricci']['lookback'], progress=False, auto_adjust=True)['Close']
-            
+
             if data.empty or target not in data.columns:
                 return []
-            
+
             returns = data.ffill().pct_change(fill_method=None).dropna()
             corr = returns.corr()
-        
+
         peers = {}
         target_corr = corr[target]
-        
+
         for t in universe:
             if t not in corr.columns:
                 continue
-            
+
             # "Positive Curvature" Proxy: High correlation + Shared neighbors
             edge_weight = target_corr.get(t, 0)
-            
+
             # Handle potential NaN or missing values
             if pd.isna(edge_weight):
                 continue
-                
+
             # Neighborhood similarity (how similar are correlation profiles)
             neighborhood_sim = corr[target].corr(corr[t])
             if pd.isna(neighborhood_sim):
                 continue
-            
+
             # Combined Ricci Score
             score = (edge_weight * 0.5) + (neighborhood_sim * 0.5)
             if score > CONFIG['ricci']['min_score']:
                 peers[t] = score
-        
+
         # Surgery: Cut weak links, keep top N
         cluster = sorted(peers, key=peers.get, reverse=True)[:CONFIG['ricci']['max_peers']]
-        
+
         if verbose:
             print(f" [+] Intrinsic Cluster: {cluster}")
-        
+
         return cluster
-        
+
     except Exception as e:
         if verbose:
             print(f" [!] Error in Ricci: {e}")
@@ -969,61 +969,61 @@ def agent_deltalag(target, leaders, sector_df=None, stock_sector_map=None, verbo
     """
     Detect lead-lag relationships using sparse cross-attention.
     Finds if peer stocks moved before target, predicting future direction.
-    
+
     Enhanced with sector-level lead-lag from coarse-grained correlations.
-    
+
     Returns: signal_strength (>0 bullish, <0 bearish, 0 neutral)
     """
     if verbose:
         print(f"--- AGENT 4: DELTALAG SIGNAL ({target}) ---")
-    
+
     stock_signal = 0
     sector_signal = 0
-    
+
     # Stock-level lead-lag
     if leaders:
         try:
             data = yf.download([target] + leaders, period="60d", progress=False, auto_adjust=True)['Close']
-            
+
             if not data.empty and target in data.columns:
                 returns = data.ffill().pct_change().dropna()
-                
+
                 if len(returns) >= 10:
                     # Normalize (Z-Score) for Attention Mechanism
                     returns_norm = (returns - returns.mean()) / returns.std()
-                    
+
                     target_seq = returns_norm[target].values
                     max_attn = 0
                     best_leader = None
                     best_lag = 0
-                    
+
                     # Query (Last 5 days of Target)
                     Q = target_seq[-5:]
-                    
+
                     for leader in leaders:
                         if leader not in returns_norm.columns:
                             continue
-                        
+
                         l_seq = returns_norm[leader].values
-                        
+
                         # Scan lags 1..max_lag
                         for lag in range(1, CONFIG['deltalag']['max_lag'] + 1):
                             if len(l_seq) < 5 + lag:
                                 continue
-                            
+
                             # Key (Leader's pattern 'lag' days ago)
                             K = l_seq[-(5+lag):-lag]
-                            
+
                             # Attention (Dot Product / Scaled)
                             attn = np.dot(Q, K) / np.sqrt(5)
-                            
+
                             if attn > max_attn:
                                 max_attn = attn
                                 best_leader = leader
                                 best_lag = lag
                                 # Future Prediction: What did leader do *after* K?
                                 stock_signal = l_seq[-lag:].sum()
-        
+
                     if max_attn > CONFIG['deltalag']['min_attention']:
                         if verbose:
                             print(f" [!] Stock Leader Found: {best_leader} (Attn: {max_attn:.2f}, Lag: {best_lag}d)")
@@ -1032,48 +1032,48 @@ def agent_deltalag(target, leaders, sector_df=None, stock_sector_map=None, verbo
                     else:
                         if verbose:
                             print(f" [i] No strong stock lead-lag (Max Attn: {max_attn:.2f})")
-                            
+
         except Exception as e:
             if verbose:
                 print(f" [!] Stock-level error: {e}")
-    
+
     # Sector-level lead-lag (using coarse-grained correlations)
     if sector_df is not None and stock_sector_map is not None:
         try:
             target_sector = stock_sector_map.get(target, 'Unknown')
-            
+
             if target_sector != 'Unknown' and target_sector in sector_df.columns:
                 sector_returns = sector_df.copy()
                 sector_returns_norm = (sector_returns - sector_returns.mean()) / sector_returns.std()
-                
+
                 target_sector_seq = sector_returns_norm[target_sector].values
-                
+
                 if len(target_sector_seq) >= 10:
                     Q_sector = target_sector_seq[-5:]
                     max_sector_attn = 0
                     best_sector_leader = None
                     best_sector_lag = 0
-                    
+
                     for other_sector in sector_df.columns:
                         if other_sector == target_sector:
                             continue
-                        
+
                         s_seq = sector_returns_norm[other_sector].values
-                        
+
                         # Use configurable sector lag
                         for lag in range(1, CONFIG['coarse_grain']['sector_max_lag'] + 1):
                             if len(s_seq) < 5 + lag:
                                 continue
-                            
+
                             K_sector = s_seq[-(5+lag):-lag]
                             attn_sector = np.dot(Q_sector, K_sector) / np.sqrt(5)
-                            
+
                             if attn_sector > max_sector_attn:
                                 max_sector_attn = attn_sector
                                 best_sector_leader = other_sector
                                 best_sector_lag = lag
                                 sector_signal = s_seq[-lag:].sum()
-                    
+
                     # Use configurable attention threshold
                     if max_sector_attn > CONFIG['coarse_grain']['sector_attention_threshold']:
                         if verbose:
@@ -1081,19 +1081,19 @@ def agent_deltalag(target, leaders, sector_df=None, stock_sector_map=None, verbo
                             print(f"     (Attn: {max_sector_attn:.2f}, Lag: {best_sector_lag}d)")
                             direction = "Bullish" if sector_signal > 0 else "Bearish"
                             print(f" [i] Sector Signal: {direction} (Strength: {sector_signal:.2f})")
-                            
+
         except Exception as e:
             if verbose:
                 print(f" [!] Sector-level error: {e}")
-    
+
     # Combine signals using configurable weights
     stock_weight = CONFIG['coarse_grain']['stock_signal_weight']
     sector_weight = CONFIG['coarse_grain']['sector_momentum_weight']
     combined_signal = stock_signal * stock_weight + sector_signal * sector_weight
-    
+
     if verbose and (stock_signal != 0 or sector_signal != 0):
         print(f" [i] Combined Signal: {combined_signal:.2f}")
-    
+
     return combined_signal
 
 # ==============================================================================
@@ -1105,30 +1105,30 @@ def agent_magnet_confirmation(cluster, verbose=True):
     """
     Check cluster/sector momentum using hypergraph concept.
     Confirms if the peer group supports the trade direction.
-    
+
     Returns: (confirmed: bool, cluster_return: float)
     """
     if verbose:
         print("--- AGENT 5: MAGNET NETWORK CHECK ---")
-    
+
     if not cluster:
         if verbose:
             print(" [i] No cluster provided, defaulting to neutral")
         return True, 0
-    
+
     try:
         data = yf.download(cluster, period="5d", progress=False, auto_adjust=True)['Close']
-        
+
         if data.empty:
             return True, 0
-        
+
         # Simple momentum: Is the cluster average up over 5 days?
         if isinstance(data, pd.Series):
             # Single ticker case
             cluster_return = data.iloc[-1] / data.iloc[0] - 1
         else:
             cluster_return = data.iloc[-1].mean() / data.iloc[0].mean() - 1
-        
+
         if cluster_return > CONFIG['magnet']['bullish_threshold']:
             if verbose:
                 print(f" [+] Hypergraph is Bullish (Sector Support: {cluster_return:.2%})")
@@ -1141,11 +1141,11 @@ def agent_magnet_confirmation(cluster, verbose=True):
             if verbose:
                 print(f" [~] Hypergraph is Neutral ({cluster_return:.2%})")
             return True, cluster_return  # Neutral defaults to allow trade
-            
+
     except Exception as e:
         if verbose:
             print(f" [!] Error: {e}")
-    
+
     return True, 0
 
 # ==============================================================================
@@ -1157,25 +1157,25 @@ def agent_mshgfn_timing(ticker, cache=None, verbose=True):
     """
     Multi-scale timing analysis for trade execution.
     Checks alignment of short, mid, and long-term trends with volume.
-    
+
     Args:
         ticker: Stock ticker
         cache: Optional DataCache instance
         verbose: Print progress
-    
+
     Returns: (timing_good: bool, trend_data: dict)
     """
     if verbose:
         print(f"--- AGENT 6: MS-HGFN TIMING ({ticker}) ---")
-    
+
     try:
         if cache and cache.price_data is not None and ticker in cache.price_data.columns:
-            close = cache.price_data[ticker].dropna()
-            if len(close) < 60:
+            close_series = cache.price_data[ticker].dropna()
+            if len(close_series) < 60:
                 if verbose:
                     print(" [!] Insufficient history data")
                 return False, {}
-            close = close.iloc[-60:]
+            close = close_series.iloc[-60:]
             volume = pd.Series([1.0] * len(close), index=close.index)
         else:
             hist = yf.Ticker(ticker).history(period="60d")
@@ -1185,28 +1185,28 @@ def agent_mshgfn_timing(ticker, cache=None, verbose=True):
                 return False, {}
             close = hist['Close']
             volume = hist['Volume']
-        
+
         periods = CONFIG['mshgfn']['periods']
-        
+
         # Multi-Scale Trends
         short_trend = close.iloc[-1] > close.iloc[-periods[0]]
         mid_trend = close.iloc[-1] > close.iloc[-periods[1]]
         long_trend = close.iloc[-1] > close.iloc[-periods[2]]
-        
+
         # Intra-Attribute (Volume Force)
         vol_force = volume.iloc[-1] > volume.iloc[-periods[1]:].mean()
-        
+
         # Calculate momentum metrics
         short_return = (close.iloc[-1] / close.iloc[-periods[0]] - 1) * 100
         mid_return = (close.iloc[-1] / close.iloc[-periods[1]] - 1) * 100
         long_return = (close.iloc[-1] / close.iloc[-periods[2]] - 1) * 100
-        
+
         # Trend Strength Analysis
         trends_aligned = sum([short_trend, mid_trend, long_trend])
-        
+
         # Calculate trend strength (average of absolute returns)
         trend_strength = (abs(short_return) + abs(mid_return) + abs(long_return)) / 3
-        
+
         # Determine trend quality
         if trends_aligned == 3:
             trend_quality = "STRONG"
@@ -1216,10 +1216,10 @@ def agent_mshgfn_timing(ticker, cache=None, verbose=True):
             trend_quality = "WEAK"
         else:
             trend_quality = "BEARISH"
-        
+
         # Check for trend acceleration (short > mid > long indicates building momentum)
         trend_accelerating = short_return > mid_return > long_return if short_trend else False
-        
+
         trend_data = {
             'short_trend': short_trend,
             'mid_trend': mid_trend,
@@ -1233,7 +1233,7 @@ def agent_mshgfn_timing(ticker, cache=None, verbose=True):
             'trend_quality': trend_quality,
             'trend_accelerating': trend_accelerating,
         }
-        
+
         if verbose:
             print(f" [i] Short ({periods[0]}d): {'↑' if short_trend else '↓'} {short_return:.1f}%")
             print(f" [i] Mid ({periods[1]}d): {'↑' if mid_trend else '↓'} {mid_return:.1f}%")
@@ -1243,7 +1243,7 @@ def agent_mshgfn_timing(ticker, cache=None, verbose=True):
             print(f" [i] Trend Strength: {trend_strength:.1f}%")
             if trend_accelerating:
                 print(f" [!] Trend Accelerating: Momentum building")
-        
+
         if short_trend and mid_trend and vol_force:
             if verbose:
                 print(" [+] Strong Timing: Trends + Volume Aligned.")
@@ -1252,11 +1252,11 @@ def agent_mshgfn_timing(ticker, cache=None, verbose=True):
             if verbose:
                 print(" [-] Weak Timing: Trends not aligned.")
             return False, trend_data
-            
+
     except Exception as e:
         if verbose:
             print(f" [!] Error: {e}")
-    
+
     return False, {}
 
 # ==============================================================================
@@ -1268,48 +1268,48 @@ def agent_finrs_risk(verbose=True):
     """
     Enhanced macro risk overlay with regime detection.
     Uses SPY trend, VIX, market breadth, and volatility clustering.
-    
+
     Enhanced with:
     - Market breadth (advance/decline)
     - Volatility clustering detection
     - Multi-timeframe trend analysis
-    
+
     Returns: position_size (0.0 to 1.0)
     """
     if verbose:
         print("\n--- AGENT 7: FINRS RISK MANAGER ---")
-    
+
     try:
         spy_data = yf.Ticker("SPY").history(period=f"{CONFIG['finrs']['ma_period']}d")
         vix_data = yf.Ticker("^VIX").history(period="20d")
-        
+
         if spy_data.empty or vix_data.empty:
             if verbose:
                 print(" [!] Could not fetch market data, defaulting to full size")
             return 1.0
-        
+
         spy = spy_data['Close']
         vix = vix_data['Close']
         vix_current = vix.iloc[-1]
         vix_ma = vix.mean()
         spy_current = spy.iloc[-1]
         spy_sma = spy.mean()
-        
+
         # Multi-timeframe trend
         spy_50d = spy.iloc[-50:].mean() if len(spy) >= 50 else spy_sma
         spy_20d = spy.iloc[-20:].mean() if len(spy) >= 20 else spy_sma
-        
+
         trend_long = spy_current > spy_sma
         trend_mid = spy_current > spy_50d
         trend_short = spy_current > spy_20d
-        
+
         # Volatility clustering (VIX acceleration)
         vix_trend = vix_current > vix_ma
         vix_spike = vix_current > (vix_ma * 1.5)
-        
+
         # Calculate regime
         trends_aligned = sum([trend_long, trend_mid, trend_short])
-        
+
         if verbose:
             print(f" [i] SPY: ${spy_current:.2f}")
             print(f" [i] Trends: {trends_aligned}/3 aligned")
@@ -1319,32 +1319,32 @@ def agent_finrs_risk(verbose=True):
             print(f" [i] VIX: {vix_current:.1f} (MA: {vix_ma:.1f})")
             print(f"     • Clustering: {'Yes' if vix_trend else 'No'}")
             print(f"     • Spike: {'Yes' if vix_spike else 'No'}")
-        
+
         # Risk regime determination
         if trends_aligned == 0:
             if verbose:
                 print(f" [!] SEVERE BEAR MARKET. HOLD CASH.")
             return 0.0
-        
+
         if trends_aligned == 1 and vix_spike:
             if verbose:
                 print(f" [!] HIGH RISK REGIME. 25% Size.")
             return 0.25
-        
+
         if trends_aligned == 2 or vix_current > CONFIG['finrs']['vix_high']:
             if verbose:
                 print(f" [!] ELEVATED RISK. 50% Size.")
             return 0.5
-        
+
         if trends_aligned == 3 and vix_current < 20:
             if verbose:
                 print(" [+] OPTIMAL REGIME. Full Size + Leverage Available.")
             return 1.0
-        
+
         if verbose:
             print(" [i] NORMAL REGIME. 75% Size.")
         return 0.75
-        
+
     except Exception as e:
         if verbose:
             print(f" [!] Error: {e}. Defaulting to full size.")
@@ -1360,23 +1360,23 @@ def agent_dynamic_ml_vote(ticker, cache=None, verbose=True):
     """
     ML-based confirmation using ensemble methods with attention weighting.
     Uses lagged returns + volatility + momentum features to predict direction.
-    
+
     Enhanced Features:
     - Multi-timeframe momentum (5d, 20d, 60d)
     - Volatility regime detection
     - Volume-price divergence
     - RSI-like momentum indicators
-    
+
     Args:
         ticker: Stock ticker
         cache: Optional DataCache instance
         verbose: Print progress
-    
+
     Returns: (vote: bool, confidence: float)
     """
     if verbose:
         print(f"--- AGENT 8: DYNAMIC MANAGER VOTE ({ticker}) ---")
-    
+
     try:
         if cache and cache.price_data is not None and ticker in cache.price_data.columns:
             close_series = cache.price_data[ticker].dropna()
@@ -1392,59 +1392,59 @@ def agent_dynamic_ml_vote(ticker, cache=None, verbose=True):
                 if verbose:
                     print(" [!] Insufficient data for ML model")
                 return True, 0.5
-        
+
         # Enhanced feature engineering
         data['Ret'] = data['Close'].ffill().pct_change(fill_method=None)
-        
+
         # Lagged returns (momentum)
         data['Lag1'] = data['Ret'].shift(1)
         data['Lag2'] = data['Ret'].shift(2)
         data['Lag3'] = data['Ret'].shift(3)
-        
+
         # Multi-timeframe momentum
         data['Mom_5d'] = data['Close'].pct_change(5)
         data['Mom_20d'] = data['Close'].pct_change(20)
-        
+
         # Volatility features
         data['Vol_5d'] = data['Ret'].rolling(5).std()
         data['Vol_20d'] = data['Ret'].rolling(20).std()
         data['Vol_Ratio'] = data['Vol_5d'] / (data['Vol_20d'] + 1e-10)
-        
+
         # Volume features
         data['Vol_Chg'] = data['Volume'].pct_change(fill_method=None) if 'Volume' in data.columns else 0
         data['Vol_MA_Ratio'] = data['Volume'] / (data['Volume'].rolling(20).mean() + 1e-10)
-        
+
         # RSI-like momentum
         gains = data['Ret'].clip(lower=0).rolling(14).mean()
         losses = (-data['Ret'].clip(upper=0)).rolling(14).mean()
         data['RSI'] = 100 - (100 / (1 + gains / (losses + 1e-10)))
-        
+
         data = data.dropna()
-        
+
         if len(data) < 30:
             if verbose:
                 print(" [!] Insufficient data after feature creation")
             return True, 0.5
-        
+
         feature_names = ['Lag1', 'Lag2', 'Lag3', 'Vol_Chg']
         X = data[feature_names]
         y = (data['Ret'] > 0).astype(int)
-        
+
         n_trees = CONFIG['scanner']['ml_n_estimators']
         model = RandomForestRegressor(n_estimators=n_trees, max_depth=5, random_state=42)
         model.fit(X.iloc[:-1], y.iloc[:-1])
-        
+
         latest_features = X.iloc[-1:].copy()
         pred = model.predict(latest_features)[0]
-        
+
         if verbose:
             print(f" [i] ML Confidence Score: {pred:.2f}")
             importance = dict(zip(feature_names, model.feature_importances_))
             top_feature = max(importance, key=importance.get)
             print(f" [i] Top Signal: {top_feature} ({importance[top_feature]:.2f})")
-        
+
         return pred > 0.55, pred
-        
+
     except Exception as e:
         if verbose:
             print(f" [!] Error: {e}")
@@ -1459,31 +1459,29 @@ def agent_batch_sentiment_analysis(stock_data_list, verbose=True):
     """
     BATCH OpenAI sentiment analysis - ONE API call for multiple stocks.
     More efficient and cost-effective than per-stock analysis.
-    
+
     Args:
         stock_data_list: List of dicts with 'ticker', 'company_name', 'sector', 'recent_return', 'volatility'
         verbose: Print progress
-    
+
     Returns: Dict mapping ticker -> (sentiment_score, analysis)
     """
     if verbose:
         print(f"\n--- AGENT 9: BATCH AI SENTIMENT ANALYSIS ({len(stock_data_list)} stocks) ---")
-    
+
     openai_key = os.environ.get('OPENAI_API_KEY', '')
-    
+
     if not openai_key:
         if verbose:
             print(" [!] OpenAI API key not found in Secrets")
         return {s['ticker']: (0.0, {'enabled': False}) for s in stock_data_list}
-    
+
     try:
         import openai
         from openai import OpenAI
-        import json
-        import re
-        
+
         client = OpenAI(api_key=openai_key)
-        
+
         # Build batch prompt
         stocks_summary = []
         for s in stock_data_list:
@@ -1494,7 +1492,7 @@ def agent_batch_sentiment_analysis(stock_data_list, verbose=True):
                 "30d_return": f"{s.get('recent_return', 0):.1f}%",
                 "volatility": f"{s.get('volatility', 0):.1f}%"
             })
-        
+
         prompt = f"""You are a quantitative analyst. Analyze these {len(stocks_summary)} stocks for trading signals.
 
 STOCKS TO ANALYZE:
@@ -1525,7 +1523,7 @@ Be concise. Focus on actionable signals."""
 
         if verbose:
             print(f" [i] Sending batch request to OpenAI ({len(stocks_summary)} stocks)...")
-        
+
         response = client.chat.completions.create(
             model="gpt-4o-mini",
             messages=[
@@ -1535,9 +1533,9 @@ Be concise. Focus on actionable signals."""
             temperature=0.3,
             max_tokens=2000  # Increased for batch response
         )
-        
+
         ai_response = response.choices[0].message.content
-        
+
         # Extract JSON array
         json_match = re.search(r'```json\s*(.*?)\s*```', ai_response, re.DOTALL)
         if json_match:
@@ -1546,9 +1544,9 @@ Be concise. Focus on actionable signals."""
             # Try to find raw JSON array
             json_match = re.search(r'\[.*\]', ai_response, re.DOTALL)
             json_str = json_match.group(0) if json_match else '[]'
-        
+
         analyses = json.loads(json_str)
-        
+
         # Map results back to tickers
         results = {}
         for analysis in analyses:
@@ -1556,20 +1554,20 @@ Be concise. Focus on actionable signals."""
             if ticker:
                 sentiment_score = analysis.get('sentiment_score', 0.0)
                 results[ticker] = (sentiment_score, analysis)
-                
+
                 if verbose:
                     print(f" [✓] {ticker}: Sentiment {sentiment_score:+.2f} | {analysis.get('recommendation', 'N/A')}")
-        
+
         # Fill in missing tickers with neutral sentiment
         for s in stock_data_list:
             if s['ticker'] not in results:
                 results[s['ticker']] = (0.0, {'enabled': True, 'error': 'not_in_response'})
-        
+
         if verbose:
             print(f" [i] Batch analysis complete: {len(results)} stocks processed")
-        
+
         return results
-        
+
     except ImportError:
         if verbose:
             print(" [!] OpenAI library not installed")
@@ -1587,259 +1585,36 @@ def agent_sentiment_analysis(ticker, verbose=True):
     """
     if verbose:
         print(f"--- AGENT 9: AI SENTIMENT ANALYSIS ({ticker}) ---")
-    
+
     openai_key = os.environ.get('OPENAI_API_KEY', '')
-    
+
     if not openai_key:
         if verbose:
             print(" [!] OpenAI API key not found in Secrets")
             print(" [i] Add OPENAI_API_KEY to enable AI-powered sentiment analysis")
         return 0.0, {'enabled': False}
-    
+
     try:
         import openai
         from openai import OpenAI
-        
+
         client = OpenAI(api_key=openai_key)
-        
+
         # Get recent stock info for context
         info = yf.Ticker(ticker).info
         company_name = info.get('longName', ticker)
         sector = info.get('sector', 'Unknown')
         industry = info.get('industry', 'Unknown')
-        
+
         # Get recent price action
         hist = yf.Ticker(ticker).history(period="30d")
         if not hist.empty:
-
-
-# ==============================================================================
-# AGENT 9B: DISTRIBUTIONAL RISK ANALYZER (based on arXiv:2511.17140)
-# Source: Cross-sectional return distributions & macro-financial linkages
-# Logic: Analyze kurtosis, skewness, and tail risk across stock universe
-# ==============================================================================
-def agent_distributional_risk(tickers, cache=None, verbose=True):
-    """
-    Analyze cross-sectional return distribution for tail risk detection.
-    Based on mvfVAR methodology from arXiv:2511.17140.
-    
-    Key Metrics:
-    - Kurtosis (tail risk): High kurtosis = more extreme moves
-    - Skewness (asymmetry): Negative skew = downside risk
-    - Cross-sectional volatility: Market dispersion
-    
-    Returns: (risk_regime: str, metrics: dict)
-    """
-    if verbose:
-        print("\n--- AGENT 9B: DISTRIBUTIONAL RISK ANALYSIS ---")
-    
-    try:
-        # Get returns data from cache if available
-        if cache and cache.returns_data is not None:
-            returns = cache.returns_data
-            valid_tickers = [t for t in tickers if t in returns.columns]
-            returns = returns[valid_tickers]
-        else:
-            # Fallback: download data
-            data = yf.download(tickers, period="3mo", progress=False, auto_adjust=True)['Close']
-            if data.empty:
-                return 'UNKNOWN', {}
-            returns = data.ffill().pct_change(fill_method=None).dropna()
-        
-        if len(returns) < 20:
-            return 'UNKNOWN', {}
-        
-        # Calculate distributional moments
-        latest_returns = returns.iloc[-1]  # Most recent cross-section
-        
-        # Kurtosis: Measure of tail risk (excess kurtosis, normal = 0)
-        from scipy import stats
-        kurtosis = stats.kurtosis(latest_returns.dropna())
-        
-        # Skewness: Measure of asymmetry (negative = downside risk)
-        skewness = stats.skew(latest_returns.dropna())
-        
-        # Cross-sectional volatility (market dispersion)
-        cs_volatility = latest_returns.std()
-        
-        # Rolling 20-day kurtosis for trend detection
-        rolling_kurtosis = []
-        for i in range(len(returns) - 20, len(returns)):
-            daily_cross_section = returns.iloc[i].dropna()
-            if len(daily_cross_section) > 5:
-                rolling_kurtosis.append(stats.kurtosis(daily_cross_section))
-        
-        avg_kurtosis = np.mean(rolling_kurtosis) if rolling_kurtosis else kurtosis
-        kurtosis_trend = kurtosis - avg_kurtosis  # Positive = increasing tail risk
-        
-        # Sector-level distributional analysis
-        sector_metrics = {}
-        if cache and hasattr(cache, 'stock_info'):
-            for sector in set(TICKER_TO_SECTOR.values()):
-                sector_tickers = [t for t in valid_tickers if TICKER_TO_SECTOR.get(t) == sector]
-                if len(sector_tickers) >= 3:
-                    sector_returns = latest_returns[sector_tickers].dropna()
-                    if len(sector_returns) >= 3:
-                        sector_metrics[sector] = {
-                            'mean': sector_returns.mean(),
-                            'volatility': sector_returns.std(),
-                            'skewness': stats.skew(sector_returns),
-                            'kurtosis': stats.kurtosis(sector_returns),
-                        }
-        
-        # Risk regime classification (based on paper's findings)
-        if kurtosis > 2.0 and kurtosis_trend > 0.5:
-            risk_regime = 'HIGH_TAIL_RISK'  # Extreme events likely
-        elif kurtosis < 0 and abs(skewness) < 0.5:
-            risk_regime = 'LOW_VOLATILITY'  # Compressed distribution (post-contraction)
-        elif skewness < -1.0:
-            risk_regime = 'DOWNSIDE_RISK'  # Negative skew = asymmetric downside
-        elif cs_volatility > 0.03:
-            risk_regime = 'HIGH_DISPERSION'  # Stock-picking environment
-        else:
-            risk_regime = 'NORMAL'
-        
-        metrics = {
-            'kurtosis': kurtosis,
-            'skewness': skewness,
-            'cs_volatility': cs_volatility,
-            'kurtosis_trend': kurtosis_trend,
-            'risk_regime': risk_regime,
-            'sector_metrics': sector_metrics,
-        }
-        
-        if verbose:
-            print(f" [i] Risk Regime: {risk_regime}")
-            print(f" [i] Kurtosis (tail risk): {kurtosis:.2f} (trend: {kurtosis_trend:+.2f})")
-            print(f" [i] Skewness (asymmetry): {skewness:.2f}")
-            print(f" [i] Cross-sectional Vol: {cs_volatility:.2%}")
-            
-            # Interpretation based on paper
-            if kurtosis > 2.0:
-                print(f" [!] ⚠️  HIGH TAIL RISK: Expect extreme price movements")
-                print(f"     → Reduce position sizes, increase stops")
-            elif kurtosis < 0:
-                print(f" [+] LOW TAIL RISK: Post-contraction regime")
-                print(f"     → Research finding: After monetary tightening, kurtosis drops")
-                print(f"     → Favorable for volatility-selling strategies")
-            
-            if skewness < -1.0:
-                print(f" [!] ⚠️  DOWNSIDE SKEW: Asymmetric risk to downside")
-                print(f"     → Hedge with put options or reduce long exposure")
-            
-            # Sector vulnerability (from paper: Tech stocks most vulnerable)
-            if sector_metrics:
-                vulnerable_sectors = sorted(
-                    [(s, m['kurtosis']) for s, m in sector_metrics.items()],
-                    key=lambda x: x[1],
-                    reverse=True
-                )[:3]
-                
-                print(f"\n [i] Most Vulnerable Sectors (High Kurtosis):")
-                for sector, kurt in vulnerable_sectors:
-                    print(f"     • {sector}: {kurt:.2f}")
-        
-        return risk_regime, metrics
-        
-    except Exception as e:
-        if verbose:
-            print(f" [!] Error in distributional analysis: {e}")
-        return 'UNKNOWN', {}
-
-
-def agent_monetary_policy_sensitivity(ticker, cache=None, verbose=True):
-    """
-    Assess stock's sensitivity to U.S. monetary policy shifts.
-    Based on research finding: Contractionary policy → lower returns, lower kurtosis.
-    
-    Uses:
-    - Federal Funds Rate (proxy for monetary policy)
-    - Stock beta to policy changes
-    - Sector-specific sensitivity (Tech > European markets)
-    
-    Returns: (sensitivity: str, beta: float)
-    """
-    if verbose:
-        print(f"--- AGENT 9C: MONETARY POLICY SENSITIVITY ({ticker}) ---")
-    
-    try:
-        # Get Federal Funds Rate (DFF) and stock returns
-        dff_data = yf.Ticker("^IRX").history(period="6mo")  # 13-week T-bill as proxy
-        
-        if cache and cache.price_data is not None and ticker in cache.price_data.columns:
-            stock_prices = cache.price_data[ticker].dropna()
-        else:
-            stock_prices = yf.Ticker(ticker).history(period="6mo")['Close']
-        
-        if dff_data.empty or stock_prices.empty:
-            return 'UNKNOWN', 0.0
-        
-        # Align dates
-        dff_returns = dff_data['Close'].pct_change(fill_method=None).dropna()
-        stock_returns = stock_prices.pct_change(fill_method=None).dropna()
-        
-        # Find common dates
-        common_dates = dff_returns.index.intersection(stock_returns.index)
-        if len(common_dates) < 20:
-            return 'UNKNOWN', 0.0
-        
-        dff_aligned = dff_returns.loc[common_dates]
-        stock_aligned = stock_returns.loc[common_dates]
-        
-        # Calculate beta (sensitivity to rate changes)
-        # Negative beta = stock falls when rates rise (contractionary policy)
-        covariance = np.cov(stock_aligned, dff_aligned)[0, 1]
-        variance = np.var(dff_aligned)
-        beta = covariance / variance if variance > 0 else 0
-        
-        # Sector adjustment (from paper: Asian > European sensitivity)
-        sector = get_stock_sector(ticker)
-        sector_multiplier = {
-            'Technology': 1.3,  # Most sensitive
-            'Consumer Discretionary': 1.2,
-            'Financials': 1.1,
-            'Utilities': 0.7,  # Least sensitive
-            'Consumer Staples': 0.8,
-        }.get(sector, 1.0)
-        
-        adjusted_beta = beta * sector_multiplier
-        
-        # Classification
-        if adjusted_beta < -1.5:
-            sensitivity = 'VERY_HIGH'
-        elif adjusted_beta < -1.0:
-            sensitivity = 'HIGH'
-        elif adjusted_beta < -0.5:
-            sensitivity = 'MODERATE'
-        else:
-            sensitivity = 'LOW'
-        
-        if verbose:
-            print(f" [i] Monetary Policy Beta: {beta:.2f} (Sector-adjusted: {adjusted_beta:.2f})")
-            print(f" [i] Sensitivity: {sensitivity}")
-            print(f" [i] Sector: {sector} (Multiplier: {sector_multiplier}x)")
-            
-            if sensitivity in ['VERY_HIGH', 'HIGH']:
-                print(f" [!] ⚠️  HIGH POLICY RISK: Vulnerable to Fed tightening")
-                print(f"     → Research: Contractionary policy → lower returns")
-                print(f"     → Monitor Fed communications closely")
-            else:
-                print(f" [+] Defensive characteristics against policy shocks")
-        
-        return sensitivity, adjusted_beta
-        
-    except Exception as e:
-        if verbose:
-            print(f" [!] Error: {e}")
-        return 'UNKNOWN', 0.0
-
-
             recent_return = ((hist['Close'].iloc[-1] / hist['Close'].iloc[0]) - 1) * 100
             volatility = hist['Close'].pct_change().std() * 100
         else:
             recent_return = 0
             volatility = 0
-        
+
         # AI Prompt based on arXiv:2508.07408 methodology
         prompt = f"""You are a quantitative analyst specializing in event-aware sentiment analysis for trading signals.
 
@@ -1871,7 +1646,7 @@ Be concise and data-driven. Focus on actionable signals."""
 
         if verbose:
             print(f" [i] Querying OpenAI for {ticker} sentiment...")
-        
+
         response = client.chat.completions.create(
             model="gpt-4o-mini",  # Cost-effective model
             messages=[
@@ -1881,14 +1656,14 @@ Be concise and data-driven. Focus on actionable signals."""
             temperature=0.3,  # Lower temp for more consistent analysis
             max_tokens=500
         )
-        
+
         # Parse AI response
         ai_response = response.choices[0].message.content
-        
+
         # Extract JSON from response (handle markdown code blocks)
         import json
         import re
-        
+
         json_match = re.search(r'```json\s*(.*?)\s*```', ai_response, re.DOTALL)
         if json_match:
             json_str = json_match.group(1)
@@ -1896,29 +1671,29 @@ Be concise and data-driven. Focus on actionable signals."""
             # Try to find raw JSON
             json_match = re.search(r'\{.*\}', ai_response, re.DOTALL)
             json_str = json_match.group(0) if json_match else '{}'
-        
+
         analysis = json.loads(json_str)
-        
+
         sentiment_score = analysis.get('sentiment_score', 0.0)
         confidence = analysis.get('confidence', 0.5)
-        
+
         if verbose:
             print(f" [i] AI Sentiment: {sentiment_score:+.2f} (Confidence: {confidence:.0%})")
             print(f" [i] Key Catalyst: {analysis.get('key_catalyst', 'None identified')}")
             print(f" [i] Recommendation: {analysis.get('recommendation', 'N/A')}")
             print(f" [i] Risk Level: {analysis.get('risk_level', 'UNKNOWN')}")
-            
+
             if analysis.get('contrarian_signal'):
                 print(f" [!] ⚠️  CONTRARIAN SIGNAL: High speculation detected - potential reversal")
-            
+
             if analysis.get('rumor_level', 0) > 0.7:
                 print(f" [!] ⚠️  HIGH RUMOR ACTIVITY: {analysis.get('rumor_level'):.0%} speculation")
-            
+
             print(f"\n 💬 AI Summary:")
             print(f"    {analysis.get('summary', 'No summary available')}")
-        
+
         return sentiment_score, analysis
-        
+
     except ImportError:
         if verbose:
             print(" [!] OpenAI library not installed")
@@ -1930,24 +1705,245 @@ Be concise and data-driven. Focus on actionable signals."""
         return 0.0, {'enabled': False, 'error': str(e)}
 
 # ==============================================================================
+# AGENT 9B: DISTRIBUTIONAL RISK ANALYZER (based on arXiv:2511.17140)
+# Source: Cross-sectional return distributions & macro-financial linkages
+# Logic: Analyze kurtosis, skewness, and tail risk across stock universe
+# ==============================================================================
+def agent_distributional_risk(tickers, cache=None, verbose=True):
+    """
+    Analyze cross-sectional return distribution for tail risk detection.
+    Based on mvfVAR methodology from arXiv:2511.17140.
+
+    Key Metrics:
+    - Kurtosis (tail risk): High kurtosis = more extreme moves
+    - Skewness (asymmetry): Negative skew = downside risk
+    - Cross-sectional volatility: Market dispersion
+
+    Returns: (risk_regime: str, metrics: dict)
+    """
+    if verbose:
+        print("\n--- AGENT 9B: DISTRIBUTIONAL RISK ANALYSIS ---")
+
+    try:
+        # Get returns data from cache if available
+        if cache and cache.returns_data is not None:
+            returns = cache.returns_data
+            valid_tickers = [t for t in tickers if t in returns.columns]
+            returns = returns[valid_tickers]
+        else:
+            # Fallback: download data
+            data = yf.download(tickers, period="3mo", progress=False, auto_adjust=True)['Close']
+            if data.empty:
+                return 'UNKNOWN', {}
+            returns = data.ffill().pct_change(fill_method=None).dropna()
+
+        if len(returns) < 20:
+            return 'UNKNOWN', {}
+
+        # Calculate distributional moments
+        latest_returns = returns.iloc[-1]  # Most recent cross-section
+
+        # Kurtosis: Measure of tail risk (excess kurtosis, normal = 0)
+        from scipy import stats
+        kurtosis = stats.kurtosis(latest_returns.dropna())
+
+        # Skewness: Measure of asymmetry (negative = downside risk)
+        skewness = stats.skew(latest_returns.dropna())
+
+        # Cross-sectional volatility (market dispersion)
+        cs_volatility = latest_returns.std()
+
+        # Rolling 20-day kurtosis for trend detection
+        rolling_kurtosis = []
+        for i in range(len(returns) - 20, len(returns)):
+            daily_cross_section = returns.iloc[i].dropna()
+            if len(daily_cross_section) > 5:
+                rolling_kurtosis.append(stats.kurtosis(daily_cross_section))
+
+        avg_kurtosis = np.mean(rolling_kurtosis) if rolling_kurtosis else kurtosis
+        kurtosis_trend = kurtosis - avg_kurtosis  # Positive = increasing tail risk
+
+        # Sector-level distributional analysis
+        sector_metrics = {}
+        if cache and hasattr(cache, 'stock_info'):
+            for sector in set(TICKER_TO_SECTOR.values()):
+                sector_tickers = [t for t in valid_tickers if TICKER_TO_SECTOR.get(t) == sector]
+                if len(sector_tickers) >= 3:
+                    sector_returns = latest_returns[sector_tickers].dropna()
+                    if len(sector_returns) >= 3:
+                        sector_metrics[sector] = {
+                            'mean': sector_returns.mean(),
+                            'volatility': sector_returns.std(),
+                            'skewness': stats.skew(sector_returns),
+                            'kurtosis': stats.kurtosis(sector_returns),
+                        }
+
+        # Risk regime classification (based on paper's findings)
+        if kurtosis > 2.0 and kurtosis_trend > 0.5:
+            risk_regime = 'HIGH_TAIL_RISK'  # Extreme events likely
+        elif kurtosis < 0 and abs(skewness) < 0.5:
+            risk_regime = 'LOW_VOLATILITY'  # Compressed distribution (post-contraction)
+        elif skewness < -1.0:
+            risk_regime = 'DOWNSIDE_RISK'  # Negative skew = asymmetric downside
+        elif cs_volatility > 0.03:
+            risk_regime = 'HIGH_DISPERSION'  # Stock-picking environment
+        else:
+            risk_regime = 'NORMAL'
+
+        metrics = {
+            'kurtosis': kurtosis,
+            'skewness': skewness,
+            'cs_volatility': cs_volatility,
+            'kurtosis_trend': kurtosis_trend,
+            'risk_regime': risk_regime,
+            'sector_metrics': sector_metrics,
+        }
+
+        if verbose:
+            print(f" [i] Risk Regime: {risk_regime}")
+            print(f" [i] Kurtosis (tail risk): {kurtosis:.2f} (trend: {kurtosis_trend:+.2f})")
+            print(f" [i] Skewness (asymmetry): {skewness:.2f}")
+            print(f" [i] Cross-sectional Vol: {cs_volatility:.2%}")
+
+            # Interpretation based on paper
+            if kurtosis > 2.0:
+                print(f" [!] ⚠️  HIGH TAIL RISK: Expect extreme price movements")
+                print(f"     → Reduce position sizes, increase stops")
+            elif kurtosis < 0:
+                print(f" [+] LOW TAIL RISK: Post-contraction regime")
+                print(f"     → Research finding: After monetary tightening, kurtosis drops")
+                print(f"     → Favorable for volatility-selling strategies")
+
+            if skewness < -1.0:
+                print(f" [!] ⚠️  DOWNSIDE SKEW: Asymmetric risk to downside")
+                print(f"     → Hedge with put options or reduce long exposure")
+
+            # Sector vulnerability (from paper: Tech stocks most vulnerable)
+            if sector_metrics:
+                vulnerable_sectors = sorted(
+                    [(s, m['kurtosis']) for s, m in sector_metrics.items()],
+                    key=lambda x: x[1],
+                    reverse=True
+                )[:3]
+
+                print(f"\n [i] Most Vulnerable Sectors (High Kurtosis):")
+                for sector, kurt in vulnerable_sectors:
+                    print(f"     • {sector}: {kurt:.2f}")
+
+        return risk_regime, metrics
+
+    except Exception as e:
+        if verbose:
+            print(f" [!] Error in distributional analysis: {e}")
+        return 'UNKNOWN', {}
+
+
+def agent_monetary_policy_sensitivity(ticker, cache=None, verbose=True):
+    """
+    Assess stock's sensitivity to U.S. monetary policy shifts.
+    Based on research finding: Contractionary policy → lower returns, lower kurtosis.
+
+    Uses:
+    - Federal Funds Rate (proxy for monetary policy)
+    - Stock beta to policy changes
+    - Sector-specific sensitivity (Tech > European markets)
+
+    Returns: (sensitivity: str, beta: float)
+    """
+    if verbose:
+        print(f"--- AGENT 9C: MONETARY POLICY SENSITIVITY ({ticker}) ---")
+
+    try:
+        # Get Federal Funds Rate (DFF) and stock returns
+        dff_data = yf.Ticker("^IRX").history(period="6mo")  # 13-week T-bill as proxy
+
+        if cache and cache.price_data is not None and ticker in cache.price_data.columns:
+            stock_prices = cache.price_data[ticker].dropna()
+        else:
+            stock_prices = yf.Ticker(ticker).history(period="6mo")['Close']
+
+        if dff_data.empty or stock_prices.empty:
+            return 'UNKNOWN', 0.0
+
+        # Align dates
+        dff_returns = dff_data['Close'].pct_change(fill_method=None).dropna()
+        stock_returns = stock_prices.pct_change(fill_method=None).dropna()
+
+        # Find common dates
+        common_dates = dff_returns.index.intersection(stock_returns.index)
+        if len(common_dates) < 20:
+            return 'UNKNOWN', 0.0
+
+        dff_aligned = dff_returns.loc[common_dates]
+        stock_aligned = stock_returns.loc[common_dates]
+
+        # Calculate beta (sensitivity to rate changes)
+        # Negative beta = stock falls when rates rise (contractionary policy)
+        covariance = np.cov(stock_aligned, dff_aligned)[0, 1]
+        variance = np.var(dff_aligned)
+        beta = covariance / variance if variance > 0 else 0
+
+        # Sector adjustment (from paper: Asian > European sensitivity)
+        sector = get_stock_sector(ticker)
+        sector_multiplier = {
+            'Technology': 1.3,  # Most sensitive
+            'Consumer Discretionary': 1.2,
+            'Financials': 1.1,
+            'Utilities': 0.7,  # Least sensitive
+            'Consumer Staples': 0.8,
+        }.get(sector, 1.0)
+
+        adjusted_beta = beta * sector_multiplier
+
+        # Classification
+        if adjusted_beta < -1.5:
+            sensitivity = 'VERY_HIGH'
+        elif adjusted_beta < -1.0:
+            sensitivity = 'HIGH'
+        elif adjusted_beta < -0.5:
+            sensitivity = 'MODERATE'
+        else:
+            sensitivity = 'LOW'
+
+        if verbose:
+            print(f" [i] Monetary Policy Beta: {beta:.2f} (Sector-adjusted: {adjusted_beta:.2f})")
+            print(f" [i] Sensitivity: {sensitivity}")
+            print(f" [i] Sector: {sector} (Multiplier: {sector_multiplier}x)")
+
+            if sensitivity in ['VERY_HIGH', 'HIGH']:
+                print(f" [!] ⚠️  HIGH POLICY RISK: Vulnerable to Fed tightening")
+                print(f"     → Research: Contractionary policy → lower returns")
+                print(f"     → Monitor Fed communications closely")
+            else:
+                print(f" [+] Defensive characteristics against policy shocks")
+
+        return sensitivity, adjusted_beta
+
+    except Exception as e:
+        if verbose:
+            print(f" [!] Error: {e}")
+        return 'UNKNOWN', 0.0
+
+
+# ==============================================================================
 # MASTER CONTROLLER
 # ==============================================================================
 def run_avengers_pipeline(universe=None, source='growth', save_results=True, verbose=True):
     """
     Run the complete 8-agent quantitative pipeline.
-    
+
     Args:
         universe: List of tickers to analyze (optional)
         source: Source for auto-generating universe ('growth', 'value', 'sp500', 'nasdaq100', etc.)
         save_results: Whether to save results to JSON
         verbose: Print detailed output
-    
+
     Returns:
         Dictionary with analysis results
     """
     print(">>> INITIALIZING QUANTITATIVE PIPELINE (2025 Research Edition) <<<")
     print(f" [i] Timestamp: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-    
+
     results = {
         'timestamp': datetime.now().isoformat(),
         'buy_signals': [],
@@ -1955,12 +1951,12 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
         'rejected': [],
         'market_conditions': {},
     }
-    
+
     # 0. Get Universe
     if universe is None:
         # Apply stock limit if configured
         max_stocks = CONFIG['scanner']['max_stocks_per_scan']
-        
+
         if source == 'growth' and CONFIG['scanner']['rotation_enabled']:
             # Use rotation system for growth stocks
             import os
@@ -1972,44 +1968,44 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
             if max_stocks and len(universe) > max_stocks:
                 print(f" [i] Limiting scan from {len(universe)} to {max_stocks} stocks")
                 universe = universe[:max_stocks]
-        
+
         print(f" [i] Using {source} universe: {len(universe)} stocks")
     else:
         print(f" [i] Using custom universe: {len(universe)} stocks")
-    
+
     # 1. RISK SIZING (FinRS) - Check market conditions first
     position_size = agent_finrs_risk(verbose=verbose)
     results['market_conditions'] = {
         'position_size': position_size,
         'status': 'RISK_OFF' if position_size == 0 else ('REDUCED' if position_size < 1 else 'FULL'),
     }
-    
+
     if position_size == 0:
         print("\n [!] RISK OFF - Holding cash. Pipeline stopped.")
         if save_results:
             _save_results(results)
         return results
-    
+
     # CACHE INITIALIZATION - Pre-fetch all stock data once
     cache = DataCache()
     cache.prefetch(universe, verbose=verbose)
-    
+
     # 2. SCREENING (Alchemy)
     survivors, screening_data = agent_alchemy_screen(universe, cache=cache, verbose=verbose)
-    
+
     if not survivors:
         print("\n [!] No stocks passed Alchemy screening.")
         if save_results:
             _save_results(results)
         return results
-    
+
     print(f"\n>>> {len(survivors)} CANDIDATES PASSED SCREENING <<<")
-    
+
     # 2b. COARSE GRAIN ANALYSIS (arXiv:2511.05463)
     sector_corr, sector_df, stock_sector_map = compute_coarse_grained_correlation(
         universe, verbose=verbose
     )
-    
+
     if sector_corr is not None:
         risk_on, risk_off, block_corr = compute_extreme_coarse_grain(sector_corr, verbose=verbose)
         results['coarse_grain'] = {
@@ -2017,28 +2013,28 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
             'risk_on_sectors': risk_on,
             'risk_off_sectors': risk_off,
         }
-    
+
     # 9B. DISTRIBUTIONAL RISK ANALYSIS (Universe-wide)
     dist_risk_regime, dist_metrics = agent_distributional_risk(survivors, cache=cache, verbose=verbose)
     results['distributional_risk'] = {
         'regime': dist_risk_regime,
         'metrics': dist_metrics,
     }
-    
+
     # BATCH SENTIMENT ANALYSIS - ONE API call for all survivors
     sentiment_batch_data = []
     for stock in survivors:
         try:
             info = cache.get_info(stock) if cache else yf.Ticker(stock).info
             hist = cache.price_data[stock].dropna() if cache and cache.price_data is not None and stock in cache.price_data.columns else yf.Ticker(stock).history(period="30d")['Close']
-            
+
             if not hist.empty:
                 recent_return = ((hist.iloc[-1] / hist.iloc[0]) - 1) * 100 if len(hist) > 0 else 0
                 volatility = hist.pct_change().std() * 100 if len(hist) > 1 else 0
             else:
                 recent_return = 0
                 volatility = 0
-            
+
             sentiment_batch_data.append({
                 'ticker': stock,
                 'company_name': info.get('longName', stock),
@@ -2046,7 +2042,8 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
                 'recent_return': recent_return,
                 'volatility': volatility,
             })
-        except:
+        except Exception as e: # Added exception handling for safety
+            print(f" [!] Error preparing batch data for {stock}: {e}")
             sentiment_batch_data.append({
                 'ticker': stock,
                 'company_name': stock,
@@ -2054,42 +2051,43 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
                 'recent_return': 0,
                 'volatility': 0,
             })
-    
+
+
     # Single batch API call for all stocks
     batch_sentiment_results = agent_batch_sentiment_analysis(sentiment_batch_data, verbose=verbose)
-    
+
     for idx, stock in enumerate(survivors, 1):
         print(f"\n{'='*60}")
         print(f">>> ANALYZING CANDIDATE {idx}/{len(survivors)}: {stock} <<<")
         print('='*60)
-        
+
         stock_result = {
             'ticker': stock,
             'screening_data': next((d for d in screening_data if d['ticker'] == stock), {}),
             'agents': {},
         }
-        
+
         # Get sector info for this stock
         if stock_sector_map:
             stock_sector = stock_sector_map.get(stock, 'Unknown')
             stock_result['sector'] = stock_sector
             if verbose:
                 print(f" [i] Sector: {stock_sector}")
-        
+
         # 3. VALUATION (Tepper) - Optional for growth stocks (many lack FCF data)
         tepper_pass, implied_growth = agent_tepper_valuation(stock, cache=cache, verbose=verbose)
         stock_result['agents']['tepper'] = {
             'pass': tepper_pass,
             'implied_growth': implied_growth,
         }
-        
+
         # 3B. VALUE SCORE - Multi-metric intrinsic value analysis
         value_score, value_metrics = agent_value_score(stock, cache=cache, verbose=verbose)
         stock_result['agents']['value_score'] = {
             'score': value_score,
             'metrics': value_metrics,
         }
-        
+
         # For growth stocks, allow continuation even without valuation data
         # if not tepper_pass:
         #     print(" [X] Failed Valuation. Skipping.")
@@ -2098,33 +2096,33 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
         #     continue
         if not tepper_pass:
             print(" [~] No valuation data (common for growth). Continuing...")
-            
+
         # 4. CLUSTERING (Ricci Flow) - uses pre-computed correlation matrix
         cluster = agent_ricci_peers(stock, universe, cache=cache, verbose=verbose)
         stock_result['agents']['ricci'] = {'cluster': cluster}
-        
+
         # 5. CONFIRMATION (MaGNet)
         magnet_pass, cluster_return = agent_magnet_confirmation(cluster, verbose=verbose)
         stock_result['agents']['magnet'] = {
             'pass': magnet_pass,
             'cluster_return': cluster_return,
         }
-        
+
         if not magnet_pass:
             print(" [X] Failed Network Confirmation. Skipping.")
             stock_result['rejection_reason'] = 'network_confirmation'
             results['rejected'].append(stock_result)
             continue
-            
+
         # 6. SIGNAL (DeltaLag) - Enhanced with sector-level analysis
         lag_signal = agent_deltalag(
-            stock, cluster, 
-            sector_df=sector_df, 
+            stock, cluster,
+            sector_df=sector_df,
             stock_sector_map=stock_sector_map,
             verbose=verbose
         )
         stock_result['agents']['deltalag'] = {'signal': lag_signal}
-        
+
         # 6b. SECTOR MOMENTUM (from coarse-grained correlations)
         if sector_df is not None and stock_sector_map is not None:
             sector_momentum, sector_name = get_sector_momentum_signal(
@@ -2134,28 +2132,28 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
                 'sector': sector_name,
                 'momentum': sector_momentum,
             }
-        
+
         # 7. TIMING (MS-HGFN) - uses cached price data
         timing_pass, trend_data = agent_mshgfn_timing(stock, cache=cache, verbose=verbose)
         stock_result['agents']['mshgfn'] = {
             'pass': timing_pass,
             'trend_data': trend_data,
         }
-        
+
         # 8. FINAL VOTE (Dynamic Manager) - uses cached price data
         ml_pass, ml_confidence = agent_dynamic_ml_vote(stock, cache=cache, verbose=verbose)
         stock_result['agents']['dynamic_ml'] = {
             'pass': ml_pass,
             'confidence': ml_confidence,
         }
-        
+
         # 9. AI SENTIMENT ANALYSIS (Batch result lookup)
         ai_sentiment, ai_analysis = batch_sentiment_results.get(stock, (0.0, {'enabled': False}))
         stock_result['agents']['ai_sentiment'] = {
             'score': ai_sentiment,
             'analysis': ai_analysis,
         }
-        
+
         if verbose and ai_analysis.get('enabled', False):
             print(f"--- AGENT 9: AI SENTIMENT ({stock}) ---")
             print(f" [i] Sentiment: {ai_sentiment:+.2f} | {ai_analysis.get('recommendation', 'N/A')}")
@@ -2163,20 +2161,20 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
                 print(f" [!] ⚠️  CONTRARIAN SIGNAL DETECTED")
             if ai_analysis.get('summary'):
                 print(f" 💬 {ai_analysis.get('summary')}")
-        
+
         # 9C. MONETARY POLICY SENSITIVITY
         policy_sensitivity, policy_beta = agent_monetary_policy_sensitivity(stock, cache=cache, verbose=verbose)
         stock_result['agents']['monetary_policy'] = {
             'sensitivity': policy_sensitivity,
             'beta': policy_beta,
         }
-        
+
         # --- DECISION ENGINE ---
         score = 0
         if lag_signal > 0: score += 1
         if timing_pass: score += 1
         if ml_pass: score += 1
-        
+
         # AI sentiment boost/penalty
         sentiment_boost = 0
         if ai_analysis.get('enabled', True):  # Only if OpenAI is available
@@ -2188,36 +2186,36 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
                 sentiment_boost = -1.0  # Strong bearish AI signal - veto
                 if verbose:
                     print(f" [-] AI Sentiment Penalty: -1.0 (Strong bearish signal)")
-            
+
             # Contrarian signal handling
             if ai_analysis.get('contrarian_signal') and ai_sentiment < 0:
                 if verbose:
                     print(f" [!] Contrarian signal detected - reducing bearish weight")
                 sentiment_boost = max(sentiment_boost, -0.5)  # Don't fully veto on contrarian
-        
+
         stock_result['technical_score'] = score + sentiment_boost
         stock_result['position_size'] = position_size
-        
+
         if score >= CONFIG['decision']['min_score']:
             print(f"\n{'*'*60}")
             print(f"****** BUY SIGNAL GENERATED: {stock} ******")
             print(f" Size: {position_size * 100}% of Allocation")
             print(f" Rationale: Value + {score}/3 Technical Agents Agree")
             print('*'*60)
-            
+
             stock_result['signal'] = 'BUY'
             results['buy_signals'].append(stock_result)
         else:
             print(f"\n [~] Watchlist: {stock} (Fundamental Pass, but waiting for Technicals: {score}/3)")
             stock_result['signal'] = 'WATCHLIST'
             results['watchlist'].append(stock_result)
-    
+
     # Enhanced Summary with Detailed Insights
     _print_detailed_summary(results, universe)
-    
+
     if save_results:
         _save_results(results)
-    
+
     return results
 
 
@@ -2226,19 +2224,19 @@ def _print_detailed_summary(results, universe):
     print(f"\n{'='*70}")
     print(">>> DETAILED PIPELINE ANALYSIS <<<")
     print('='*70)
-    
+
     # Overall Statistics
     total_scanned = len(universe)
     buy_count = len(results['buy_signals'])
     watch_count = len(results['watchlist'])
     reject_count = len(results['rejected'])
-    
+
     print(f"\n📊 OVERALL STATISTICS:")
     print(f"   Stocks Scanned: {total_scanned}")
     print(f"   Buy Signals: {buy_count} ({buy_count/total_scanned*100:.1f}%)")
     print(f"   Watchlist: {watch_count} ({watch_count/total_scanned*100:.1f}%)")
     print(f"   Rejected: {reject_count} ({reject_count/total_scanned*100:.1f}%)")
-    
+
     # Market Regime
     market_status = results['market_conditions']['status']
     position_size = results['market_conditions']['position_size']
@@ -2251,7 +2249,7 @@ def _print_detailed_summary(results, universe):
         print(f"   ⚠️  ALERT: Elevated volatility detected - Reduced position sizes")
     else:
         print(f"   ✅ FAVORABLE: Market conditions support full allocation")
-    
+
     # Buy Signals with Details
     if buy_count > 0:
         print(f"\n{'='*70}")
@@ -2262,11 +2260,11 @@ def _print_detailed_summary(results, universe):
             print(f"   Market Cap: ${s['screening_data'].get('market_cap', 0)/1e9:.1f}B")
             print(f"   Technical Score: {s['technical_score']}/3 agents agreed")
             print(f"   Position Size: {s['position_size']*100:.0f}%")
-            
+
             # Agent breakdown
             agents = s.get('agents', {})
             print(f"\n   Agent Consensus:")
-            
+
             if agents.get('mshgfn', {}).get('pass'):
                 trend = agents['mshgfn'].get('trend_data', {})
                 print(f"   ✅ MS-HGFN Timing: STRONG")
@@ -2274,12 +2272,12 @@ def _print_detailed_summary(results, universe):
                 print(f"      • Mid (20d): {trend.get('mid_return', 0):.1f}%")
                 print(f"      • Long (60d): {trend.get('long_return', 0):.1f}%")
                 print(f"      → All timeframes aligned = High conviction entry")
-            
+
             if agents.get('dynamic_ml', {}).get('pass'):
                 conf = agents['dynamic_ml'].get('confidence', 0)
                 print(f"   ✅ ML Confidence: {conf:.1%}")
                 print(f"      → Machine learning confirms positive momentum")
-            
+
             if agents.get('magnet', {}).get('pass'):
                 cluster_ret = agents['magnet'].get('cluster_return', 0)
                 if cluster_ret != 0:
@@ -2287,7 +2285,7 @@ def _print_detailed_summary(results, universe):
                     print(f"      → Sector showing strength")
                 else:
                     print(f"   ✅ Network Effect: Neutral")
-            
+
             print(f"\n   💡 INSIGHT: Strong technical setup with multi-agent confirmation")
             print(f"      Ready for immediate allocation")
     else:
@@ -2297,21 +2295,21 @@ def _print_detailed_summary(results, universe):
         print(f"   Market Sentiment: DEFENSIVE")
         print(f"   System is correctly avoiding trades in unfavorable conditions")
         print(f"   → This is risk management working as designed")
-    
+
     # Watchlist Analysis
     if watch_count > 0:
         print(f"\n{'='*70}")
         print("📋 WATCHLIST - STOCKS TO MONITOR")
         print('='*70)
-        
+
         # Categorize watchlist by score and trend strength
         strong_watch = [s for s in results['watchlist'] if s['technical_score'] >= 1]
         weak_watch = [s for s in results['watchlist'] if s['technical_score'] == 0]
-        
+
         # Further categorize by trend strength
         developing_trends = []
         weak_trends = []
-        
+
         for s in results['watchlist']:
             trend_data = s.get('agents', {}).get('mshgfn', {}).get('trend_data', {})
             aligned = trend_data.get('trends_aligned', 0)
@@ -2319,7 +2317,7 @@ def _print_detailed_summary(results, universe):
                 developing_trends.append(s)
             elif aligned == 1:
                 weak_trends.append(s)
-        
+
         if developing_trends:
             print(f"\n⚡ DEVELOPING TRENDS ({len(developing_trends)} stocks) - 2/3 timeframes aligned:")
             for s in developing_trends:
@@ -2329,26 +2327,26 @@ def _print_detailed_summary(results, universe):
                 trend = agents.get('mshgfn', {}).get('trend_data', {})
                 value_score = agents.get('value_score', {}).get('score', 0)
                 value_assessment = agents.get('value_score', {}).get('metrics', {}).get('assessment', 'N/A')
-                
+
                 strength = trend.get('trend_strength', 0)
                 quality = trend.get('trend_quality', 'UNKNOWN')
                 accelerating = trend.get('trend_accelerating', False)
                 ml_conf = agents.get('dynamic_ml', {}).get('confidence', 0)
-                
+
                 print(f"   • {ticker} ({score}/3): {quality} trend, Strength: {strength:.1f}%")
                 print(f"     Returns: {trend.get('short_return', 0):+.1f}%/{trend.get('mid_return', 0):+.1f}%/{trend.get('long_return', 0):+.1f}%")
                 print(f"     ML: {ml_conf:.0%} | {'🚀 Accelerating' if accelerating else 'Building'}")
                 if value_score > 0:
                     print(f"     💰 Value: {value_score}/100 ({value_assessment})")
                 print(f"     ⚡ HIGH PRIORITY: One trend flip away from buy signal")
-        
+
         if strong_watch:
             print(f"\n🔸 STRONG WATCH ({len(strong_watch)} stocks) - Close to buy signals:")
             for s in strong_watch:
                 ticker = s['ticker']
                 score = s['technical_score']
                 agents = s.get('agents', {})
-                
+
                 reasons = []
                 if agents.get('mshgfn', {}).get('pass'):
                     trend = agents['mshgfn'].get('trend_data', {})
@@ -2359,32 +2357,33 @@ def _print_detailed_summary(results, universe):
                         aligned = trend.get('trends_aligned', 0)
                         strength = trend.get('trend_strength', 0)
                         reasons.append(f"Timing {aligned}/3 (Strength: {strength:.1f}%)")
-                
+
                 if agents.get('dynamic_ml', {}).get('pass'):
                     conf = agents['dynamic_ml'].get('confidence', 0)
                     reasons.append(f"ML ✓ ({conf:.0%})")
                 else:
                     conf = agents.get('dynamic_ml', {}).get('confidence', 0)
                     reasons.append(f"ML ✗ ({conf:.0%} - needs ≥55%)")
-                
+
                 print(f"   • {ticker} ({score}/3): {' | '.join(reasons)}")
                 print(f"     → Monitor for trend alignment or ML confidence improvement")
-        
+
         if weak_trends:
             print(f"\n🔸 WEAK TRENDS ({len(weak_trends)} stocks) - 1/3 timeframe aligned:")
             for s in weak_trends[:10]:
                 ticker = s['ticker']
                 agents = s.get('agents', {})
                 trend = agents.get('mshgfn', {}).get('trend_data', {})
+
                 strength = trend.get('trend_strength', 0)
                 ml_conf = agents.get('dynamic_ml', {}).get('confidence', 0)
-                
+
                 print(f"   • {ticker}: Strength {strength:.1f}%, ML {ml_conf:.0%}")
                 print(f"     Returns: {trend.get('short_return', 0):+.1f}%/{trend.get('mid_return', 0):+.1f}%/{trend.get('long_return', 0):+.1f}%")
-            
+
             if len(weak_trends) > 10:
                 print(f"   ... and {len(weak_trends)-10} more")
-        
+
         if weak_watch:
             remaining = [s for s in weak_watch if s not in developing_trends and s not in weak_trends]
             if remaining:
@@ -2393,21 +2392,21 @@ def _print_detailed_summary(results, universe):
                     ticker = s['ticker']
                     agents = s.get('agents', {})
                     trend = agents.get('mshgfn', {}).get('trend_data', {})
-                    
+
                     if trend:
                         print(f"   • {ticker}: Trends not aligned ({trend.get('short_return', 0):+.1f}%/{trend.get('mid_return', 0):+.1f}%/{trend.get('long_return', 0):+.1f}%)")
                     else:
                         print(f"   • {ticker}: Awaiting technical setup")
-                
+
                 if len(remaining) > 10:
                     print(f"   ... and {len(remaining)-10} more")
-    
+
     # Rejection Analysis
     if reject_count > 0:
         print(f"\n{'='*70}")
         print("❌ REJECTED STOCKS - WHY THEY FAILED")
         print('='*70)
-        
+
         # Group by rejection reason
         rejection_reasons = {}
         for s in results['rejected']:
@@ -2415,25 +2414,25 @@ def _print_detailed_summary(results, universe):
             if reason not in rejection_reasons:
                 rejection_reasons[reason] = []
             rejection_reasons[reason].append(s)
-        
+
         for reason, stocks in rejection_reasons.items():
             print(f"\n🚫 {reason.upper().replace('_', ' ')} ({len(stocks)} stocks):")
-            
+
             for s in stocks:
                 ticker = s['ticker']
                 agents = s.get('agents', {})
-                
+
                 if reason == 'network_confirmation':
                     cluster_ret = agents.get('magnet', {}).get('cluster_return', 0)
                     cluster = agents.get('ricci', {}).get('cluster', [])
-                    
+
                     print(f"   • {ticker}:")
                     print(f"     Peer Group: {cluster if cluster else 'No strong peers'}")
-                    print(f"     Network Return: {cluster_ret:+.1%}")
+                    print(f"     Network Return: {cluster_ret:+.1f}%")
                     print(f"     💡 REASON: Sector showing weakness - peer stocks declining")
                     print(f"     ⚠️  AVOID: System preventing 'falling knife' entry")
                     print(f"     📊 INSIGHT: Wait for sector stabilization before entry")
-                
+
                 elif reason == 'valuation':
                     tepper = agents.get('tepper', {})
                     impl_growth = tepper.get('implied_growth')
@@ -2442,27 +2441,27 @@ def _print_detailed_summary(results, universe):
                         print(f"     💡 REASON: Too expensive relative to fundamentals")
                     else:
                         print(f"   • {ticker}: Missing valuation data")
-    
+
     # Key Takeaways
     print(f"\n{'='*70}")
     print("🎯 KEY TAKEAWAYS & ACTION ITEMS")
     print('='*70)
-    
+
     if buy_count > 0:
         print(f"   ✅ {buy_count} stock(s) ready for immediate allocation")
         print(f"   📈 All technical and fundamental criteria met")
     else:
         print(f"   ⏸️  No immediate entries - system in defensive mode")
         print(f"   📊 Market conditions require patience")
-    
+
     if len(strong_watch) > 0:
         print(f"   👀 Monitor {len(strong_watch)} strong watchlist stocks closely")
         print(f"   ⏰ These are closest to generating buy signals")
-    
+
     if reject_count > 0:
         print(f"   🚫 Avoid {reject_count} rejected stocks - sector weakness detected")
         print(f"   📉 Network analysis identified peer group deterioration")
-    
+
     print(f"\n   💡 SYSTEM STATUS: {'AGGRESSIVE' if buy_count > 2 else 'DEFENSIVE' if buy_count == 0 else 'SELECTIVE'}")
     print(f"   🔍 Risk Management: {'ACTIVE' if reject_count > 5 else 'MONITORING'}")
     print('='*70)
@@ -2471,7 +2470,7 @@ def _print_detailed_summary(results, universe):
 def _save_results(results):
     """Save results to JSON file"""
     filename = f"stock_analysis_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
-    
+
     # Convert non-serializable objects
     def convert(obj):
         if isinstance(obj, (np.integer, np.floating)):
@@ -2483,7 +2482,7 @@ def _save_results(results):
         elif pd.isna(obj):
             return None
         return obj
-    
+
     # Deep convert
     def deep_convert(d):
         if isinstance(d, dict):
@@ -2492,12 +2491,12 @@ def _save_results(results):
             return [deep_convert(v) for v in d]
         else:
             return convert(d)
-    
+
     results_clean = deep_convert(results)
-    
+
     with open(filename, 'w') as f:
         json.dump(results_clean, f, indent=2)
-    
+
     print(f"\n [i] Results saved to: {filename}")
 
 
@@ -2512,71 +2511,73 @@ def run_full_market_scan(save_results=True):
     print("\n" + "="*70)
     print(">>> FULL MARKET SCAN - AUTOMATED STOCK DISCOVERY <<<")
     print("="*70)
-    
+
     all_results = {
         'timestamp': datetime.now().isoformat(),
         'scans': {},
         'combined_buy_signals': [],
         'combined_watchlist': [],
     }
-    
+
     # Scan multiple universes
     scan_sources = ['growth', 'value', 'tech', 'consumer', 'healthcare']
-    
+
     for source in scan_sources:
         print(f"\n{'='*60}")
         print(f">>> SCANNING: {source.upper()} UNIVERSE <<<")
         print('='*60)
-        
+
         try:
             result = run_avengers_pipeline(source=source, save_results=False, verbose=True)
             all_results['scans'][source] = result
-            
+
             # Collect buy signals
             for signal in result.get('buy_signals', []):
                 signal['source'] = source
                 if signal['ticker'] not in [s['ticker'] for s in all_results['combined_buy_signals']]:
                     all_results['combined_buy_signals'].append(signal)
-            
+
             # Collect watchlist
             for watch in result.get('watchlist', []):
                 watch['source'] = source
                 if watch['ticker'] not in [s['ticker'] for s in all_results['combined_watchlist']]:
                     all_results['combined_watchlist'].append(watch)
-                    
+
             # Configurable delay between scans to avoid rate limiting
             time.sleep(CONFIG['scanner']['rate_limit_delay'])
-            
+
         except Exception as e:
             print(f" [!] Error scanning {source}: {e}")
             continue
-    
+
     # Final Summary
     print("\n" + "="*70)
     print(">>> FULL MARKET SCAN COMPLETE <<<")
     print("="*70)
-    
+
     print(f"\n📊 COMBINED RESULTS:")
     print(f" [+] Total Buy Signals: {len(all_results['combined_buy_signals'])}")
     print(f" [~] Total Watchlist: {len(all_results['combined_watchlist'])}")
-    
+
     if all_results['combined_buy_signals']:
         print("\n🚀 ALL BUY SIGNALS:")
         for i, s in enumerate(all_results['combined_buy_signals'], 1):
             print(f" {i}. {s['ticker']} ({s['source']}) - Score: {s['technical_score']}/3")
-    
+
     if save_results:
         filename = f"full_market_scan_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
-        
+
         def convert(obj):
             if isinstance(obj, (np.integer, np.floating)):
                 return float(obj)
             elif isinstance(obj, np.ndarray):
                 return obj.tolist()
+            elif isinstance(obj, (np.bool_, bool)):
+                return bool(obj)
             elif pd.isna(obj):
                 return None
             return obj
-        
+
         def deep_convert(d):
             if isinstance(d, dict):
                 return {k: deep_convert(v) for k, v in d.items()}
@@ -2584,12 +2585,12 @@ def run_full_market_scan(save_results=True):
                 return [deep_convert(v) for v in d]
             else:
                 return convert(d)
-        
+
         with open(filename, 'w') as f:
             json.dump(deep_convert(all_results), f, indent=2)
-        
+
         print(f"\n [i] Full scan results saved to: {filename}")
-    
+
     return all_results
 
 
@@ -2599,21 +2600,21 @@ def quick_scan(tickers, verbose=False):
     Useful for rapid screening of specific stocks.
     """
     print(f"\n>>> QUICK SCAN: {len(tickers)} stocks <<<")
-    
+
     passed = []
-    
+
     for ticker in tickers:
         try:
             stock = yf.Ticker(ticker)
             info = stock.info
-            
+
             mcap = info.get('marketCap', 0)
             fcf = info.get('freeCashFlow', 0)
             price = info.get('currentPrice', 0)
-            
+
             if mcap and fcf and price:
                 fcf_yield = fcf / mcap if mcap > 0 else 0
-                
+
                 # Quick criteria
                 if fcf_yield > 0.03 and mcap < 50e9:
                     passed.append({
@@ -2624,10 +2625,10 @@ def quick_scan(tickers, verbose=False):
                     })
                     if verbose:
                         print(f" [+] {ticker}: FCF Yield {fcf_yield:.1%}, MCap ${mcap/1e9:.1f}B")
-                        
+
         except Exception:
             continue
-    
+
     print(f"\n [i] Quick Scan Complete: {len(passed)}/{len(tickers)} passed")
     return passed
 
@@ -2637,16 +2638,16 @@ def quick_scan(tickers, verbose=False):
 # ==============================================================================
 if __name__ == "__main__":
     import sys
-    
+
     print("\n" + "="*70)
     print("   AI STOCK AGENT ANALYSIS - 8-Agent Quantitative Pipeline")
     print("   Based on 2025 Academic Research")
     print("="*70)
-    
+
     # Check for command line arguments
     if len(sys.argv) > 1:
         command = sys.argv[1].lower()
-        
+
         if command == 'scan':
             # Full market scan
             run_full_market_scan()
@@ -2674,5 +2675,5 @@ if __name__ == "__main__":
         print("  python ai_stock_agent_analysis.py AAPL MSFT    # Custom tickers")
         print("  python ai_stock_agent_analysis.py quick AAPL   # Quick scan")
         print()
-        
+
         run_avengers_pipeline(source='growth')
