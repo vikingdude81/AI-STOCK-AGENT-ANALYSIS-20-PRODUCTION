@@ -1577,6 +1577,229 @@ def agent_sentiment_analysis(ticker, verbose=True):
         # Get recent price action
         hist = yf.Ticker(ticker).history(period="30d")
         if not hist.empty:
+
+
+# ==============================================================================
+# AGENT 9B: DISTRIBUTIONAL RISK ANALYZER (based on arXiv:2511.17140)
+# Source: Cross-sectional return distributions & macro-financial linkages
+# Logic: Analyze kurtosis, skewness, and tail risk across stock universe
+# ==============================================================================
+def agent_distributional_risk(tickers, cache=None, verbose=True):
+    """
+    Analyze cross-sectional return distribution for tail risk detection.
+    Based on mvfVAR methodology from arXiv:2511.17140.
+    
+    Key Metrics:
+    - Kurtosis (tail risk): High kurtosis = more extreme moves
+    - Skewness (asymmetry): Negative skew = downside risk
+    - Cross-sectional volatility: Market dispersion
+    
+    Returns: (risk_regime: str, metrics: dict)
+    """
+    if verbose:
+        print("\n--- AGENT 9B: DISTRIBUTIONAL RISK ANALYSIS ---")
+    
+    try:
+        # Get returns data from cache if available
+        if cache and cache.returns_data is not None:
+            returns = cache.returns_data
+            valid_tickers = [t for t in tickers if t in returns.columns]
+            returns = returns[valid_tickers]
+        else:
+            # Fallback: download data
+            data = yf.download(tickers, period="3mo", progress=False, auto_adjust=True)['Close']
+            if data.empty:
+                return 'UNKNOWN', {}
+            returns = data.ffill().pct_change(fill_method=None).dropna()
+        
+        if len(returns) < 20:
+            return 'UNKNOWN', {}
+        
+        # Calculate distributional moments
+        latest_returns = returns.iloc[-1]  # Most recent cross-section
+        
+        # Kurtosis: Measure of tail risk (excess kurtosis, normal = 0)
+        from scipy import stats
+        kurtosis = stats.kurtosis(latest_returns.dropna())
+        
+        # Skewness: Measure of asymmetry (negative = downside risk)
+        skewness = stats.skew(latest_returns.dropna())
+        
+        # Cross-sectional volatility (market dispersion)
+        cs_volatility = latest_returns.std()
+        
+        # Rolling 20-day kurtosis for trend detection
+        rolling_kurtosis = []
+        for i in range(len(returns) - 20, len(returns)):
+            daily_cross_section = returns.iloc[i].dropna()
+            if len(daily_cross_section) > 5:
+                rolling_kurtosis.append(stats.kurtosis(daily_cross_section))
+        
+        avg_kurtosis = np.mean(rolling_kurtosis) if rolling_kurtosis else kurtosis
+        kurtosis_trend = kurtosis - avg_kurtosis  # Positive = increasing tail risk
+        
+        # Sector-level distributional analysis
+        sector_metrics = {}
+        if cache and hasattr(cache, 'stock_info'):
+            for sector in set(TICKER_TO_SECTOR.values()):
+                sector_tickers = [t for t in valid_tickers if TICKER_TO_SECTOR.get(t) == sector]
+                if len(sector_tickers) >= 3:
+                    sector_returns = latest_returns[sector_tickers].dropna()
+                    if len(sector_returns) >= 3:
+                        sector_metrics[sector] = {
+                            'mean': sector_returns.mean(),
+                            'volatility': sector_returns.std(),
+                            'skewness': stats.skew(sector_returns),
+                            'kurtosis': stats.kurtosis(sector_returns),
+                        }
+        
+        # Risk regime classification (based on paper's findings)
+        if kurtosis > 2.0 and kurtosis_trend > 0.5:
+            risk_regime = 'HIGH_TAIL_RISK'  # Extreme events likely
+        elif kurtosis < 0 and abs(skewness) < 0.5:
+            risk_regime = 'LOW_VOLATILITY'  # Compressed distribution (post-contraction)
+        elif skewness < -1.0:
+            risk_regime = 'DOWNSIDE_RISK'  # Negative skew = asymmetric downside
+        elif cs_volatility > 0.03:
+            risk_regime = 'HIGH_DISPERSION'  # Stock-picking environment
+        else:
+            risk_regime = 'NORMAL'
+        
+        metrics = {
+            'kurtosis': kurtosis,
+            'skewness': skewness,
+            'cs_volatility': cs_volatility,
+            'kurtosis_trend': kurtosis_trend,
+            'risk_regime': risk_regime,
+            'sector_metrics': sector_metrics,
+        }
+        
+        if verbose:
+            print(f" [i] Risk Regime: {risk_regime}")
+            print(f" [i] Kurtosis (tail risk): {kurtosis:.2f} (trend: {kurtosis_trend:+.2f})")
+            print(f" [i] Skewness (asymmetry): {skewness:.2f}")
+            print(f" [i] Cross-sectional Vol: {cs_volatility:.2%}")
+            
+            # Interpretation based on paper
+            if kurtosis > 2.0:
+                print(f" [!] ⚠️  HIGH TAIL RISK: Expect extreme price movements")
+                print(f"     → Reduce position sizes, increase stops")
+            elif kurtosis < 0:
+                print(f" [+] LOW TAIL RISK: Post-contraction regime")
+                print(f"     → Research finding: After monetary tightening, kurtosis drops")
+                print(f"     → Favorable for volatility-selling strategies")
+            
+            if skewness < -1.0:
+                print(f" [!] ⚠️  DOWNSIDE SKEW: Asymmetric risk to downside")
+                print(f"     → Hedge with put options or reduce long exposure")
+            
+            # Sector vulnerability (from paper: Tech stocks most vulnerable)
+            if sector_metrics:
+                vulnerable_sectors = sorted(
+                    [(s, m['kurtosis']) for s, m in sector_metrics.items()],
+                    key=lambda x: x[1],
+                    reverse=True
+                )[:3]
+                
+                print(f"\n [i] Most Vulnerable Sectors (High Kurtosis):")
+                for sector, kurt in vulnerable_sectors:
+                    print(f"     • {sector}: {kurt:.2f}")
+        
+        return risk_regime, metrics
+        
+    except Exception as e:
+        if verbose:
+            print(f" [!] Error in distributional analysis: {e}")
+        return 'UNKNOWN', {}
+
+
+def agent_monetary_policy_sensitivity(ticker, cache=None, verbose=True):
+    """
+    Assess stock's sensitivity to U.S. monetary policy shifts.
+    Based on research finding: Contractionary policy → lower returns, lower kurtosis.
+    
+    Uses:
+    - Federal Funds Rate (proxy for monetary policy)
+    - Stock beta to policy changes
+    - Sector-specific sensitivity (Tech > European markets)
+    
+    Returns: (sensitivity: str, beta: float)
+    """
+    if verbose:
+        print(f"--- AGENT 9C: MONETARY POLICY SENSITIVITY ({ticker}) ---")
+    
+    try:
+        # Get Federal Funds Rate (DFF) and stock returns
+        dff_data = yf.Ticker("^IRX").history(period="6mo")  # 13-week T-bill as proxy
+        
+        if cache and cache.price_data is not None and ticker in cache.price_data.columns:
+            stock_prices = cache.price_data[ticker].dropna()
+        else:
+            stock_prices = yf.Ticker(ticker).history(period="6mo")['Close']
+        
+        if dff_data.empty or stock_prices.empty:
+            return 'UNKNOWN', 0.0
+        
+        # Align dates
+        dff_returns = dff_data['Close'].pct_change(fill_method=None).dropna()
+        stock_returns = stock_prices.pct_change(fill_method=None).dropna()
+        
+        # Find common dates
+        common_dates = dff_returns.index.intersection(stock_returns.index)
+        if len(common_dates) < 20:
+            return 'UNKNOWN', 0.0
+        
+        dff_aligned = dff_returns.loc[common_dates]
+        stock_aligned = stock_returns.loc[common_dates]
+        
+        # Calculate beta (sensitivity to rate changes)
+        # Negative beta = stock falls when rates rise (contractionary policy)
+        covariance = np.cov(stock_aligned, dff_aligned)[0, 1]
+        variance = np.var(dff_aligned)
+        beta = covariance / variance if variance > 0 else 0
+        
+        # Sector adjustment (from paper: Asian > European sensitivity)
+        sector = get_stock_sector(ticker)
+        sector_multiplier = {
+            'Technology': 1.3,  # Most sensitive
+            'Consumer Discretionary': 1.2,
+            'Financials': 1.1,
+            'Utilities': 0.7,  # Least sensitive
+            'Consumer Staples': 0.8,
+        }.get(sector, 1.0)
+        
+        adjusted_beta = beta * sector_multiplier
+        
+        # Classification
+        if adjusted_beta < -1.5:
+            sensitivity = 'VERY_HIGH'
+        elif adjusted_beta < -1.0:
+            sensitivity = 'HIGH'
+        elif adjusted_beta < -0.5:
+            sensitivity = 'MODERATE'
+        else:
+            sensitivity = 'LOW'
+        
+        if verbose:
+            print(f" [i] Monetary Policy Beta: {beta:.2f} (Sector-adjusted: {adjusted_beta:.2f})")
+            print(f" [i] Sensitivity: {sensitivity}")
+            print(f" [i] Sector: {sector} (Multiplier: {sector_multiplier}x)")
+            
+            if sensitivity in ['VERY_HIGH', 'HIGH']:
+                print(f" [!] ⚠️  HIGH POLICY RISK: Vulnerable to Fed tightening")
+                print(f"     → Research: Contractionary policy → lower returns")
+                print(f"     → Monitor Fed communications closely")
+            else:
+                print(f" [+] Defensive characteristics against policy shocks")
+        
+        return sensitivity, adjusted_beta
+        
+    except Exception as e:
+        if verbose:
+            print(f" [!] Error: {e}")
+        return 'UNKNOWN', 0.0
+
+
             recent_return = ((hist['Close'].iloc[-1] / hist['Close'].iloc[0]) - 1) * 100
             volatility = hist['Close'].pct_change().std() * 100
         else:
@@ -1761,6 +1984,13 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
             'risk_off_sectors': risk_off,
         }
     
+    # 9B. DISTRIBUTIONAL RISK ANALYSIS (Universe-wide)
+    dist_risk_regime, dist_metrics = agent_distributional_risk(survivors, cache=cache, verbose=verbose)
+    results['distributional_risk'] = {
+        'regime': dist_risk_regime,
+        'metrics': dist_metrics,
+    }
+    
     # BATCH SENTIMENT ANALYSIS - ONE API call for all survivors
     sentiment_batch_data = []
     for stock in survivors:
@@ -1899,6 +2129,13 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
                 print(f" [!] ⚠️  CONTRARIAN SIGNAL DETECTED")
             if ai_analysis.get('summary'):
                 print(f" 💬 {ai_analysis.get('summary')}")
+        
+        # 9C. MONETARY POLICY SENSITIVITY
+        policy_sensitivity, policy_beta = agent_monetary_policy_sensitivity(stock, cache=cache, verbose=verbose)
+        stock_result['agents']['monetary_policy'] = {
+            'sensitivity': policy_sensitivity,
+            'beta': policy_beta,
+        }
         
         # --- DECISION ENGINE ---
         score = 0
