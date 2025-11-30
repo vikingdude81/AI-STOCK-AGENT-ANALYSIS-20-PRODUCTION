@@ -31,5 +31,16 @@
     "reason": "Agent Score: 2/3",
     "stop_loss": 62.68885694231306,
     "profit_target": 85.13999633789062
+  },
+  {
+    "ticker": "COIN",
+    "action": "BUY",
+    "shares": 4,
+    "price": 272.82000732421875,
+    "total_cost": 1091.280029296875,
+    "date": "2025-11-30T16:52:47.363296",
+    "reason": "Agent Score: 2/3",
+    "stop_loss": 238.04429190499442,
+    "profit_target": 327.3840087890625
   }
 ]

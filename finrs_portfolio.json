@@ -1,5 +1,5 @@
 {
-  "cash": 92376.38007354736,
+  "cash": 91285.10004425049,
   "positions": {
     "HOOD": {
       "shares": 18,
@@ -24,8 +24,16 @@
       "stop_loss": 62.68885694231306,
       "profit_target": 85.13999633789062,
       "entry_reason": "Agent Score: 2/3"
+    },
+    "COIN": {
+      "shares": 4,
+      "entry_price": 272.82000732421875,
+      "entry_date": "2025-11-30T16:52:47.363271",
+      "stop_loss": 238.04429190499442,
+      "profit_target": 327.3840087890625,
+      "entry_reason": "Agent Score: 2/3"
     }
   },
   "total_value": 100000.0,
-  "last_updated": "2025-11-30T16:46:53.842713"
+  "last_updated": "2025-11-30T16:52:47.761660"
 }
