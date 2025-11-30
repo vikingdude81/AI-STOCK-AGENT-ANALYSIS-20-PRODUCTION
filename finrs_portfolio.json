@@ -1,31 +1,31 @@
 {
-  "cash": 1400.5939047744753,
+  "cash": 804.0885794204713,
   "positions": {
     "HOOD": {
-      "shares": 0.2791,
+      "shares": 1.9537,
       "entry_price": 128.49000549316406,
-      "entry_date": "2025-11-30T18:11:52.793850",
+      "entry_date": "2025-11-30T18:19:36.324933",
       "stop_loss": 110.92772238595145,
       "profit_target": 154.18800659179686,
       "entry_reason": "Agent Score: 2/3"
     },
     "COIN": {
-      "shares": 0.0748,
+      "shares": 0.5238,
       "entry_price": 272.82000732421875,
-      "entry_date": "2025-11-30T18:11:53.344307",
+      "entry_date": "2025-11-30T18:19:36.864546",
       "stop_loss": 238.04429190499442,
       "profit_target": 327.3840087890625,
       "entry_reason": "Agent Score: 2/3"
     },
     "AFRM": {
-      "shares": 0.608,
+      "shares": 4.2562,
       "entry_price": 70.94999694824219,
-      "entry_date": "2025-11-30T18:11:54.132485",
+      "entry_date": "2025-11-30T18:19:37.576810",
       "stop_loss": 62.68885694231306,
       "profit_target": 85.13999633789062,
       "entry_reason": "Agent Score: 2/3"
     }
   },
-  "total_value": 1500.0000000000002,
-  "last_updated": "2025-11-30T18:11:54.374844"
+  "total_value": 1500.0,
+  "last_updated": "2025-11-30T18:19:37.662606"
 }
