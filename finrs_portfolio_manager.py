@@ -869,10 +869,10 @@ def main():
     """Main entry point for FinRS Portfolio Manager"""
     
     # Initialize manager with dynamic scaling
-    # Base: $1000, but will scale at $250 per stock found
+    # Base: $1000, but will scale at $500 per stock found
     manager = FinRSPortfolioManager(
         initial_cash=1000,      # Minimum starting capital
-        cash_per_stock=250      # Target allocation per stock
+        cash_per_stock=500      # Target allocation per stock (increased for better sizing)
     )
     
     # Run daily workflow (auto-scaling enabled by default)
