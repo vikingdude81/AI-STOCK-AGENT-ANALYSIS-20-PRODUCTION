@@ -737,11 +737,15 @@ class FinRSPortfolioManager:
         print(">>> FINRS PORTFOLIO STATUS <<<")
         print('='*60)
         
+        total_pnl = self.portfolio['total_value'] - self.initial_cash
+        total_pnl_pct = (self.portfolio['total_value']/self.initial_cash - 1)*100 if self.initial_cash > 0 else 0
+        
         print(f"\n💰 ACCOUNT SUMMARY:")
+        print(f"   Starting Capital: ${self.initial_cash:,.2f}")
         print(f"   Total Value: ${self.portfolio['total_value']:,.2f}")
-        print(f"   Cash: ${self.portfolio['cash']:,.2f}")
-        print(f"   Positions Value: ${self.portfolio['total_value'] - self.portfolio['cash']:,.2f}")
-        print(f"   Total P&L: ${self.portfolio['total_value'] - self.initial_cash:,.2f} ({(self.portfolio['total_value']/self.initial_cash - 1)*100:+.1f}%)")
+        print(f"   Cash: ${self.portfolio['cash']:,.2f} ({self.portfolio['cash']/self.portfolio['total_value']*100:.1f}%)")
+        print(f"   Positions Value: ${self.portfolio['total_value'] - self.portfolio['cash']:,.2f} ({(self.portfolio['total_value'] - self.portfolio['cash'])/self.portfolio['total_value']*100:.1f}%)")
+        print(f"   Total P&L: ${total_pnl:,.2f} ({total_pnl_pct:+.1f}%)")
         
         if self.portfolio['positions']:
             print(f"\n📊 OPEN POSITIONS ({len(self.portfolio['positions'])}):")

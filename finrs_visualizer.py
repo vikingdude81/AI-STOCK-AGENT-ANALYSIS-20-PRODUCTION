@@ -227,11 +227,23 @@ class FinRSVisualizer:
             positions_value = sum(values)
             total_pnl = total_value - 100000  # Assuming initial capital
             
+            # Try to get initial cash from manager, fallback to 1000
+            try:
+                from finrs_portfolio_manager import FinRSPortfolioManager
+                manager = FinRSPortfolioManager(initial_cash=1000)
+                initial_cash = manager.initial_cash
+            except:
+                initial_cash = 1000
+            
+            total_pnl = total_value - initial_cash
+            pnl_pct = (total_pnl / initial_cash * 100) if initial_cash > 0 else 0
+            
             summary_text = (
+                f"Starting Capital: ${initial_cash:,.2f}\n"
                 f"Portfolio Total: ${total_value:,.2f}\n"
                 f"Positions: ${positions_value:,.2f} ({positions_value/total_value*100:.1f}%)\n"
                 f"Cash: ${cash:,.2f} ({cash/total_value*100:.1f}%)\n"
-                f"Total P&L: ${total_pnl:,.2f} ({total_pnl/100000*100:+.2f}%)"
+                f"Total P&L: ${total_pnl:,.2f} ({pnl_pct:+.2f}%)"
             )
             
             fig.text(0.5, 0.02, summary_text, ha='center', fontsize=10,
