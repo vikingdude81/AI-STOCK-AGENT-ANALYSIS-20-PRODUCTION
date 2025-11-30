@@ -40,3 +40,25 @@ args = "python main.py growth"
 
 [workflows.workflow.metadata]
 outputType = "console"
+
+[[workflows.workflow]]
+name = "FinRS Portfolio Manager"
+author = 36638543
+mode = "sequential"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python finrs_portfolio_manager.py"
+
+[[workflows.workflow]]
+name = "Full Trading System"
+author = 36638543
+mode = "sequential"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python main.py growth"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python finrs_portfolio_manager.py"
