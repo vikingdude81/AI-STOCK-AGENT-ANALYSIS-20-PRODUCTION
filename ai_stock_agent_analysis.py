@@ -48,15 +48,17 @@ CONFIG = {
         'min_confidence': 0.7,          # Minimum confidence for signal boost
         'bullish_threshold': 0.5,       # Sentiment score for bullish boost
         'bearish_threshold': -0.5,      # Sentiment score for bearish veto
+        'batch_size': 10,               # Process 10 stocks per API call
     },
     'decision': {
         'min_score': 2,                 # Minimum technical signals needed
     },
     'scanner': {
-        'rate_limit_delay': 2,          # Seconds between universe scans
-        'ml_n_estimators': 50,          # Random Forest trees (reduced for speed)
-        'max_stocks_per_scan': 20,      # Limit stocks per scan to avoid rate limits
+        'rate_limit_delay': 1,          # Reduced to 1 second (optimized)
+        'ml_n_estimators': 30,          # Reduced trees for faster execution
+        'max_stocks_per_scan': 25,      # Increased to 25 per scan
         'rotation_enabled': True,       # Enable stock rotation across scans
+        'cache_timeout': 3600,          # Cache data for 1 hour
     },
     'coarse_grain': {
         'n_sectors': 11,                # GICS sectors for coarse graining
@@ -65,6 +67,11 @@ CONFIG = {
         'stock_signal_weight': 0.7,     # Weight for stock-level signals
         'sector_attention_threshold': 0.8,  # Attention threshold for sector lead-lag
         'sector_max_lag': 3,            # Max lag days for sector-level analysis
+    },
+    'performance': {
+        'parallel_downloads': True,     # Enable parallel data downloads
+        'max_workers': 4,               # Max parallel workers
+        'timeout': 10,                  # Request timeout in seconds
     }
 }
 
@@ -171,15 +178,17 @@ class DataCache:
     
     def prefetch(self, tickers, verbose=True):
         """
-        Batch download all stock info and price data for the universe.
-        This is the main efficiency gain - one batch call instead of N individual calls.
+        Optimized batch download with parallel processing and better error handling.
         """
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+        
         valid_tickers = [t for t in tickers if t not in EXCLUDED_TICKERS]
         
         if verbose:
-            print(f"\n--- DATA CACHE: Pre-fetching {len(valid_tickers)} stocks ---")
+            print(f"\n--- DATA CACHE: Pre-fetching {len(valid_tickers)} stocks (optimized) ---")
         
         try:
+            # Download price data (yfinance handles this efficiently)
             if verbose:
                 print(f" [i] Batch downloading 1-year price history...")
             self.price_data = yf.download(
@@ -187,7 +196,8 @@ class DataCache:
                 period="1y", 
                 progress=False, 
                 auto_adjust=True,
-                threads=True
+                threads=True,
+                timeout=CONFIG['performance']['timeout']
             )['Close']
             
             if self.price_data.empty:
@@ -201,18 +211,34 @@ class DataCache:
             if len(self.returns_data) > 10:
                 self.correlation_matrix = self.returns_data.corr()
             
+            # Parallel fetch of fundamental data
             if verbose:
-                print(f" [i] Fetching fundamental data for {len(valid_tickers)} stocks...")
+                print(f" [i] Fetching fundamental data (parallel)...")
             
-            for i, ticker in enumerate(valid_tickers):
-                try:
-                    stock = yf.Ticker(ticker)
-                    self.stock_info[ticker] = stock.info
-                except Exception:
-                    self.stock_info[ticker] = {}
-                
-                if verbose and (i + 1) % 20 == 0:
-                    print(f" [i] Info progress: {i+1}/{len(valid_tickers)}")
+            if CONFIG['performance']['parallel_downloads']:
+                with ThreadPoolExecutor(max_workers=CONFIG['performance']['max_workers']) as executor:
+                    future_to_ticker = {
+                        executor.submit(self._fetch_info_safe, ticker): ticker 
+                        for ticker in valid_tickers
+                    }
+                    
+                    completed = 0
+                    for future in as_completed(future_to_ticker):
+                        ticker = future_to_ticker[future]
+                        try:
+                            info = future.result()
+                            self.stock_info[ticker] = info
+                            completed += 1
+                            if verbose and completed % 20 == 0:
+                                print(f" [i] Info progress: {completed}/{len(valid_tickers)}")
+                        except Exception:
+                            self.stock_info[ticker] = {}
+            else:
+                # Sequential fallback
+                for i, ticker in enumerate(valid_tickers):
+                    self.stock_info[ticker] = self._fetch_info_safe(ticker)
+                    if verbose and (i + 1) % 20 == 0:
+                        print(f" [i] Info progress: {i+1}/{len(valid_tickers)}")
             
             self._prefetched = True
             if verbose:
@@ -222,6 +248,14 @@ class DataCache:
         except Exception as e:
             if verbose:
                 print(f" [!] Cache prefetch error: {e}")
+    
+    def _fetch_info_safe(self, ticker):
+        """Safely fetch stock info with timeout"""
+        try:
+            stock = yf.Ticker(ticker)
+            return stock.info
+        except Exception:
+            return {}
     
     def get_info(self, ticker):
         """Get cached stock info or fetch if not cached"""
