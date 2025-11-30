@@ -784,6 +784,7 @@ class FinRSPortfolioManager:
         2. Process new buy signals
         3. Update performance metrics
         4. Print status
+        5. Generate visualizations
         """
         print(f"\n{'#'*60}")
         print(f"### FinRS Portfolio Manager - Daily Workflow ###")
@@ -801,6 +802,19 @@ class FinRSPortfolioManager:
         
         # Step 4: Print status
         self.print_portfolio_status()
+        
+        # Step 5: Generate visualizations
+        try:
+            from finrs_visualizer import FinRSVisualizer
+            visualizer = FinRSVisualizer(
+                portfolio_file=self.portfolio_file,
+                output_dir='portfolio_charts'
+            )
+            visualizer.generate_all_charts()
+        except ImportError:
+            print("\n⚠️  Visualizer not available - run standalone with: python finrs_visualizer.py")
+        except Exception as e:
+            print(f"\n⚠️  Visualization error: {e}")
         
         print(f"\n✅ Daily workflow complete!")
 
