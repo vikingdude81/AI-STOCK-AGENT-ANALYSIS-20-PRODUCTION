@@ -2024,9 +2024,9 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
     # Single batch API call for all stocks
     batch_sentiment_results = agent_batch_sentiment_analysis(sentiment_batch_data, verbose=verbose)
     
-    for stock in survivors:
+    for idx, stock in enumerate(survivors, 1):
         print(f"\n{'='*60}")
-        print(f">>> ANALYZING CANDIDATE: {stock} <<<")
+        print(f">>> ANALYZING CANDIDATE {idx}/{len(survivors)}: {stock} <<<")
         print('='*60)
         
         stock_result = {
