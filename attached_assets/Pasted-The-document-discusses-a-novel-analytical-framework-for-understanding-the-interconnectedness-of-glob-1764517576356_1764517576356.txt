@@ -1,0 +1,92 @@
+The document discusses a novel analytical framework for understanding the interconnectedness of global stock markets and U.S. macroeconomic indicators through cross-sectional return distributions, enhancing predictive capabilities for economic dynamics.
+U.S. Economy and Global Stock Markets Overview
+This paper explores the interconnectedness of global stock markets and U.S. economic conditions through a distributional approach, moving beyond traditional indices to analyze cross-sectional return distributions. The findings reveal significant insights into how U.S. monetary policy impacts global stock returns and market dynamics.
+Methodology for Analyzing Stock Markets
+
+Developed a matrix functional VAR method to analyze 15 global stock markets.
+Employed two methods: skew-t distribution fitting and orthonormal Fourier basis for capturing distributional features.
+Jointly modeled cross-sectional return distributions with U.S. macroeconomic indicators to assess dependencies.
+
+Key Findings on Monetary Policy Impact
+
+U.S. contractionary monetary policy lowers global stock returns and reduces cross-sectional return kurtosis.
+The framework allows for conditional forecasting, aiding policymakers in assessing macro-financial linkages.
+Notable drop in kurtosis in S&P 500 after monetary policy shocks indicates fewer extreme return movements.
+
+Forecasting Performance Evaluation
+
+Compared forecasting performance of proposed models (sktVAR and mvfVAR) against a benchmark VAR model.
+Both mvfVAR and sktVAR outperformed the VAR model in predicting macroeconomic aggregates.
+mvfVAR excelled in capturing complex distributional behaviors, particularly during extreme market conditions.
+
+Implications for Investment and Policy
+
+Lower kurtosis suggests reduced tail risk, benefiting volatility-selling strategies.
+Conditional forecasts indicate that export-driven shocks lead to standard contractions, while import-driven shocks produce mild cost-push pressures.
+Emphasizes the need for policymakers to consider distributional dynamics in macro-financial stability assessments.
+
+US Monetary Policy Shock and Market Response
+
+The mvfVAR model demonstrates superior predictive power in analyzing stock returns in response to monetary policy shocks.
+Contractionary monetary policy leads to lower stock returns, indicating real effects on future cash flows and discount rates.
+
+Asymmetric Effects of Monetary Policy Shocks
+
+The mvfVAR model captures asymmetric effects of contractionary and expansionary monetary policy shocks on stock returns.
+Contractionary shocks have a stronger and more immediate impact on stock returns compared to the gradual effects of expansionary shocks.
+
+Global Market Dynamics and U.S. Monetary Policy
+
+Higher U.S. yields lead to capital repatriation from foreign markets, affecting global financial conditions.
+The Shanghai Stock Exchange shows lower volatility responses, reflecting China's countercyclical policies aimed at stabilizing growth.
+
+Sectoral Vulnerabilities to Monetary Policy
+
+Asian equity markets are more vulnerable to U.S. monetary policy shocks compared to European markets, due to sectoral composition.
+Growth-oriented stocks exhibit asymmetric sensitivity, declining less during tightening but rallying more during easing cycles.
+
+Trade Balance and Macroeconomic Implications
+
+The U.S. trade deficit is projected at 3.2% of GDP in 2025, influenced by structural shifts in global trade patterns.
+Analyzing trade through conditional forecasting reveals distinct effects of export and import shocks on the macroeconomy.
+
+Propagation of Negative Export Shocks
+
+A negative export shock leads to a contraction in industrial production and a moderate disinflationary impulse.
+The federal funds rate responds modestly, indicating a gradual monetary policy adjustment consistent with a Taylor-type rule.
+
+Domestic Adjustment to Negative Import Shocks
+
+A negative import shock initially boosts industrial production due to short-run import substitution before leading to a decline.
+CPI inflation rises briefly due to reduced import availability but is followed by disinflationary pressures from a negative output gap.
+
+Financial Market Implications of Trade Shocks
+
+Technology stocks, particularly in the NASDAQ, show extreme vulnerability to trade shocks, with expected shortfalls significantly higher than broader indices.
+Commodity exporters like Norway and Australia face substantial tail risks, while diversified U.S. markets exhibit resilience.
+
+Conclusion: Integrating Macroeconomic Dynamics with Financial Risks
+
+The study emphasizes the importance of incorporating distributional features into macroeconomic models to understand global market dynamics.
+Recognizing sector-specific vulnerabilities and the transmission of trade shocks is crucial for effective policy responses and financial stability.
+
+Changes in Return Distributions at Horizon h = 1
+
+The table presents mean, volatility, skewness, and kurtosis for various indices at a 1-month horizon.
+S&P 500 shows a mean return of 0.07 with a volatility of -0.07.
+NASDAQ has a mean of 0.08 and a volatility of -0.08.
+Europe 600 reports a mean of 0.05 and a kurtosis of 0.23.
+German total market shows a mean return of 0.09 with a volatility of -0.09.
+The confidence intervals for each statistic are provided, indicating the range of uncertainty.
+
+Changes in Return Distributions at Horizon h = 9
+
+The table indicates that all indices show zero changes in mean, volatility, skewness, and kurtosis at a 9-month horizon.
+Confidence intervals also reflect no significant variation, remaining at (0.00, 0.00).
+This suggests stability in return distributions over the longer horizon for all indices.
+
+Implementation Details of the Model
+
+The return data is truncated and rescaled to the interval [0, 1] using Fourier basis functions.
+A Bayesian inference approach is employed for estimating a VAR model with specific priors for coefficients.
+The model incorporates hyperparameters to control the degree of shrinkage for different coefficients, enhancing estimation accuracy.
