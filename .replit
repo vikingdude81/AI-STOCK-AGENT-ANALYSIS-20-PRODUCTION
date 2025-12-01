@@ -80,3 +80,12 @@ mode = "sequential"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python diversified_scan.py 100 10"
+
+[[workflows.workflow]]
+name = "Build Lead-Lag Network"
+author = 36638543
+mode = "sequential"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python build_lead_lag_network.py"

@@ -968,10 +968,12 @@ def agent_ricci_peers(target, universe, cache=None, verbose=True):
 # ==============================================================================
 def agent_deltalag(target, leaders, sector_df=None, stock_sector_map=None, verbose=True):
     """
-    Detect lead-lag relationships using sparse cross-attention.
-    Finds if peer stocks moved before target, predicting future direction.
-
-    Enhanced with sector-level lead-lag from coarse-grained correlations.
+    Detect lead-lag relationships using time-varying lag detection.
+    Enhanced with:
+    - Adaptive lag computation (handles regime changes)
+    - Spearman correlation (robust to outliers)
+    - Leader stability scoring
+    - Sector-level lead-lag from coarse-grained correlations
 
     Returns: signal_strength (>0 bullish, <0 bearish, 0 neutral)
     """
@@ -980,8 +982,9 @@ def agent_deltalag(target, leaders, sector_df=None, stock_sector_map=None, verbo
 
     stock_signal = 0
     sector_signal = 0
+    leader_stability_bonus = 0
 
-    # Stock-level lead-lag
+    # Stock-level lead-lag with TIME-VARYING detection
     if leaders:
         try:
             data = yf.download([target] + leaders, period="60d", progress=False, auto_adjust=True)['Close']
@@ -990,49 +993,87 @@ def agent_deltalag(target, leaders, sector_df=None, stock_sector_map=None, verbo
                 returns = data.ffill().pct_change().dropna()
 
                 if len(returns) >= 10:
-                    # Normalize (Z-Score) for Attention Mechanism
-                    returns_norm = (returns - returns.mean()) / returns.std()
-
-                    target_seq = returns_norm[target].values
-                    max_attn = 0
+                    from scipy.stats import spearmanr
+                    
+                    target_seq = returns[target].values
+                    max_corr = 0
                     best_leader = None
                     best_lag = 0
-
-                    # Query (Last 5 days of Target)
-                    Q = target_seq[-5:]
+                    leader_signals = []
 
                     for leader in leaders:
-                        if leader not in returns_norm.columns:
+                        if leader not in returns.columns:
                             continue
 
-                        l_seq = returns_norm[leader].values
+                        leader_seq = returns[leader].values
 
-                        # Scan lags 1..max_lag
+                        # TIME-VARYING LAG: Test recent window vs full window
+                        recent_window = min(20, len(target_seq) // 2)
+                        
+                        # Scan lags with SPEARMAN correlation (robust)
                         for lag in range(1, CONFIG['deltalag']['max_lag'] + 1):
-                            if len(l_seq) < 5 + lag:
+                            if len(leader_seq) < lag or len(target_seq) < lag:
                                 continue
 
-                            # Key (Leader's pattern 'lag' days ago)
-                            K = l_seq[-(5+lag):-lag]
+                            # Align series with lag
+                            leader_lagged = leader_seq[:-lag]
+                            target_future = target_seq[lag:]
+                            
+                            if len(leader_lagged) < 10:
+                                continue
 
-                            # Attention (Dot Product / Scaled)
-                            attn = np.dot(Q, K) / np.sqrt(5)
+                            # Use Spearman (robust to outliers)
+                            corr, pval = spearmanr(leader_lagged, target_future)
+                            
+                            if np.isnan(corr) or pval > 0.10:  # Not significant
+                                continue
+                            
+                            # Check if relationship is STABLE (similar in recent window)
+                            if len(leader_lagged) > recent_window:
+                                recent_corr, _ = spearmanr(
+                                    leader_lagged[-recent_window:],
+                                    target_future[-recent_window:]
+                                )
+                                stability = 1.0 if abs(corr - recent_corr) < 0.3 else 0.5
+                            else:
+                                stability = 0.7
 
-                            if attn > max_attn:
-                                max_attn = attn
+                            # Weight correlation by stability
+                            weighted_corr = abs(corr) * stability
+
+                            if weighted_corr > abs(max_corr):
+                                max_corr = corr
                                 best_leader = leader
                                 best_lag = lag
-                                # Future Prediction: What did leader do *after* K?
-                                stock_signal = l_seq[-lag:].sum()
+                                leader_stability_bonus = stability
+                                
+                                # Predict signal: what did leader do AFTER the lag period?
+                                future_return = leader_seq[-lag:].sum() if lag < len(leader_seq) else 0
+                                stock_signal = future_return * (1 if corr > 0 else -1)
+                                
+                                leader_signals.append({
+                                    'leader': leader,
+                                    'lag': lag,
+                                    'corr': corr,
+                                    'pval': pval,
+                                    'stability': stability
+                                })
 
-                    if max_attn > CONFIG['deltalag']['min_attention']:
+                    if abs(max_corr) > 0.15:  # Threshold for significance
                         if verbose:
-                            print(f" [!] Stock Leader Found: {best_leader} (Attn: {max_attn:.2f}, Lag: {best_lag}d)")
+                            print(f" [!] Stock Leader Found: {best_leader} (Corr: {max_corr:+.3f}, Lag: {best_lag}d, Stability: {leader_stability_bonus:.2f})")
                             direction = "Bullish" if stock_signal > 0 else "Bearish"
                             print(f" [i] Stock Signal: {direction} (Strength: {stock_signal:.2f})")
+                            
+                            # Show top 3 leaders for context
+                            if len(leader_signals) > 1:
+                                leader_signals.sort(key=lambda x: abs(x['corr']) * x['stability'], reverse=True)
+                                print(f" [i] Alternative leaders:")
+                                for ls in leader_signals[1:3]:
+                                    print(f"     {ls['leader']}: lag={ls['lag']}d, corr={ls['corr']:+.3f}, stability={ls['stability']:.2f}")
                     else:
                         if verbose:
-                            print(f" [i] No strong stock lead-lag (Max Attn: {max_attn:.2f})")
+                            print(f" [i] No strong stock lead-lag (Max Corr: {max_corr:.3f})")
 
         except Exception as e:
             if verbose:
@@ -2254,7 +2295,10 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
             stock_sector_map=stock_sector_map,
             verbose=verbose
         )
-        stock_result['agents']['deltalag'] = {'signal': lag_signal}
+        stock_result['agents']['deltalag'] = {
+            'signal': lag_signal,
+            'stability_bonus': getattr(agent_deltalag, 'last_stability', 0)
+        }
 
         # 6b. SECTOR MOMENTUM (from coarse-grained correlations)
         if sector_df is not None and stock_sector_map is not None:
