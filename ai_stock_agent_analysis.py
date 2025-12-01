@@ -9,6 +9,9 @@ import os
 import warnings
 import re
 
+# Centralized tickers import added
+from tickers import TICKERS
+
 warnings.filterwarnings('ignore', category=FutureWarning)
 
 # ==============================================================================
@@ -994,7 +997,7 @@ def agent_deltalag(target, leaders, sector_df=None, stock_sector_map=None, verbo
 
                 if len(returns) >= 10:
                     from scipy.stats import spearmanr
-                    
+
                     target_seq = returns[target].values
                     max_corr = 0
                     best_leader = None
@@ -1009,7 +1012,7 @@ def agent_deltalag(target, leaders, sector_df=None, stock_sector_map=None, verbo
 
                         # TIME-VARYING LAG: Test recent window vs full window
                         recent_window = min(20, len(target_seq) // 2)
-                        
+
                         # Scan lags with SPEARMAN correlation (robust)
                         for lag in range(1, CONFIG['deltalag']['max_lag'] + 1):
                             if len(leader_seq) < lag or len(target_seq) < lag:
@@ -1018,16 +1021,16 @@ def agent_deltalag(target, leaders, sector_df=None, stock_sector_map=None, verbo
                             # Align series with lag
                             leader_lagged = leader_seq[:-lag]
                             target_future = target_seq[lag:]
-                            
+
                             if len(leader_lagged) < 10:
                                 continue
 
                             # Use Spearman (robust to outliers)
                             corr, pval = spearmanr(leader_lagged, target_future)
-                            
+
                             if np.isnan(corr) or pval > 0.10:  # Not significant
                                 continue
-                            
+
                             # Check if relationship is STABLE (similar in recent window)
                             if len(leader_lagged) > recent_window:
                                 recent_corr, _ = spearmanr(
@@ -1046,11 +1049,11 @@ def agent_deltalag(target, leaders, sector_df=None, stock_sector_map=None, verbo
                                 best_leader = leader
                                 best_lag = lag
                                 leader_stability_bonus = stability
-                                
+
                                 # Predict signal: what did leader do AFTER the lag period?
                                 future_return = leader_seq[-lag:].sum() if lag < len(leader_seq) else 0
                                 stock_signal = future_return * (1 if corr > 0 else -1)
-                                
+
                                 leader_signals.append({
                                     'leader': leader,
                                     'lag': lag,
@@ -1064,7 +1067,7 @@ def agent_deltalag(target, leaders, sector_df=None, stock_sector_map=None, verbo
                             print(f" [!] Stock Leader Found: {best_leader} (Corr: {max_corr:+.3f}, Lag: {best_lag}d, Stability: {leader_stability_bonus:.2f})")
                             direction = "Bullish" if stock_signal > 0 else "Bearish"
                             print(f" [i] Stock Signal: {direction} (Strength: {stock_signal:.2f})")
-                            
+
                             # Show top 3 leaders for context
                             if len(leader_signals) > 1:
                                 leader_signals.sort(key=lambda x: abs(x['corr']) * x['stability'], reverse=True)
@@ -1633,7 +1636,7 @@ def agent_sentiment_analysis(ticker, verbose=True):
     if not openai_key:
         if verbose:
             print(" [!] OpenAI API key not found in Secrets")
-            print(" [i] Add OPENAI_API_KEY to enable AI-powered sentiment analysis")
+            print(" [i] Add OPENAI_API_KEY to Secrets for AI-powered sentiment analysis")
         return 0.0, {'enabled': False}
 
     try:
@@ -1877,6 +1880,9 @@ def agent_distributional_risk(tickers, cache=None, verbose=True):
         return 'UNKNOWN', {}
 
 
+# ==============================================================================
+# AGENT 9C: MONETARY POLICY SENSITIVITY
+# ==============================================================================
 def agent_monetary_policy_sensitivity(ticker, cache=None, verbose=True):
     """
     Assess stock's sensitivity to U.S. monetary policy shifts.
@@ -1963,140 +1969,6 @@ def agent_monetary_policy_sensitivity(ticker, cache=None, verbose=True):
         if verbose:
             print(f" [!] Error: {e}")
         return 'UNKNOWN', 0.0
-
-
-# ==============================================================================
-# AGENT 9B: DISTRIBUTIONAL RISK ANALYZER (based on arXiv:2511.17140)
-# Source: Cross-sectional return distributions & macro-financial linkages
-# Logic: Analyze kurtosis, skewness, and tail risk across stock universe
-# ==============================================================================
-def agent_distributional_risk(tickers, cache=None, verbose=True):
-    """
-    Analyze cross-sectional return distribution for tail risk detection.
-    Based on mvfVAR methodology from arXiv:2511.17140.
-
-    Key Metrics:
-    - Kurtosis (tail risk): High kurtosis = more extreme moves
-    - Skewness (asymmetry): Negative skew = downside risk
-    - Cross-sectional volatility: Market dispersion
-
-    Returns: (risk_regime: str, metrics: dict)
-    """
-    if verbose:
-        print("\n--- AGENT 9B: DISTRIBUTIONAL RISK ANALYSIS ---")
-
-    try:
-        # Get returns data from cache if available
-        if cache and cache.returns_data is not None:
-            returns = cache.returns_data
-            valid_tickers = [t for t in tickers if t in returns.columns]
-            returns = returns[valid_tickers]
-        else:
-            # Fallback: download data
-            data = yf.download(tickers, period="3mo", progress=False, auto_adjust=True)['Close']
-            if data.empty:
-                return 'UNKNOWN', {}
-            returns = data.ffill().pct_change(fill_method=None).dropna()
-
-        if len(returns) < 20:
-            return 'UNKNOWN', {}
-
-        # Calculate distributional moments
-        latest_returns = returns.iloc[-1]  # Most recent cross-section
-
-        # Kurtosis: Measure of tail risk (excess kurtosis, normal = 0)
-        from scipy import stats
-        kurtosis = stats.kurtosis(latest_returns.dropna())
-
-        # Skewness: Measure of asymmetry (negative = downside risk)
-        skewness = stats.skew(latest_returns.dropna())
-
-        # Cross-sectional volatility (market dispersion)
-        cs_volatility = latest_returns.std()
-
-        # Rolling 20-day kurtosis for trend detection
-        rolling_kurtosis = []
-        for i in range(len(returns) - 20, len(returns)):
-            daily_cross_section = returns.iloc[i].dropna()
-            if len(daily_cross_section) > 5:
-                rolling_kurtosis.append(stats.kurtosis(daily_cross_section))
-
-        avg_kurtosis = np.mean(rolling_kurtosis) if rolling_kurtosis else kurtosis
-        kurtosis_trend = kurtosis - avg_kurtosis  # Positive = increasing tail risk
-
-        # Sector-level distributional analysis
-        sector_metrics = {}
-        if cache and hasattr(cache, 'stock_info'):
-            for sector in set(TICKER_TO_SECTOR.values()):
-                sector_tickers = [t for t in valid_tickers if TICKER_TO_SECTOR.get(t) == sector]
-                if len(sector_tickers) >= 3:
-                    sector_returns = latest_returns[sector_tickers].dropna()
-                    if len(sector_returns) >= 3:
-                        sector_metrics[sector] = {
-                            'mean': sector_returns.mean(),
-                            'volatility': sector_returns.std(),
-                            'skewness': stats.skew(sector_returns),
-                            'kurtosis': stats.kurtosis(sector_returns),
-                        }
-
-        # Risk regime classification (based on paper's findings)
-        if kurtosis > 2.0 and kurtosis_trend > 0.5:
-            risk_regime = 'HIGH_TAIL_RISK'  # Extreme events likely
-        elif kurtosis < 0 and abs(skewness) < 0.5:
-            risk_regime = 'LOW_VOLATILITY'  # Compressed distribution (post-contraction)
-        elif skewness < -1.0:
-            risk_regime = 'DOWNSIDE_RISK'  # Negative skew = asymmetric downside
-        elif cs_volatility > 0.03:
-            risk_regime = 'HIGH_DISPERSION'  # Stock-picking environment
-        else:
-            risk_regime = 'NORMAL'
-
-        metrics = {
-            'kurtosis': kurtosis,
-            'skewness': skewness,
-            'cs_volatility': cs_volatility,
-            'kurtosis_trend': kurtosis_trend,
-            'risk_regime': risk_regime,
-            'sector_metrics': sector_metrics,
-        }
-
-        if verbose:
-            print(f" [i] Risk Regime: {risk_regime}")
-            print(f" [i] Kurtosis (tail risk): {kurtosis:.2f} (trend: {kurtosis_trend:+.2f})")
-            print(f" [i] Skewness (asymmetry): {skewness:.2f}")
-            print(f" [i] Cross-sectional Vol: {cs_volatility:.2%}")
-
-            # Interpretation based on paper
-            if kurtosis > 2.0:
-                print(f" [!] ⚠️  HIGH TAIL RISK: Expect extreme price movements")
-                print(f"     → Reduce position sizes, increase stops")
-            elif kurtosis < 0:
-                print(f" [+] LOW TAIL RISK: Post-contraction regime")
-                print(f"     → Research: After monetary tightening, kurtosis drops")
-                print(f"     → Favorable for volatility-selling strategies")
-
-            if skewness < -1.0:
-                print(f" [!] ⚠️  DOWNSIDE SKEW: Asymmetric risk to downside")
-                print(f"     → Hedge with put options or reduce long exposure")
-
-            # Sector vulnerability (from paper: Tech stocks most vulnerable)
-            if sector_metrics:
-                vulnerable_sectors = sorted(
-                    [(s, m['kurtosis']) for s, m in sector_metrics.items()],
-                    key=lambda x: x[1],
-                    reverse=True
-                )[:3]
-
-                print(f"\n [i] Most Vulnerable Sectors (High Kurtosis):")
-                for sector, kurt in vulnerable_sectors:
-                    print(f"     • {sector}: {kurt:.2f}")
-
-        return risk_regime, metrics
-
-    except Exception as e:
-        if verbose:
-            print(f" [!] Error in distributional analysis: {e}")
-        return 'UNKNOWN', {}
 
 
 # ==============================================================================

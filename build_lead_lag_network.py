@@ -18,8 +18,12 @@ from scipy.stats import spearmanr
 from datetime import datetime, timedelta
 import os
 
-# Import from existing modules
-from ai_stock_agent_analysis import get_growth_stocks
+# Import centralized tickers
+from tickers import TICKERS
+
+# Import DeltaLag enhanced module
+from deltalag_enhanced import DeltaLagEnhanced
+
 
 def build_static_lead_lag(tickers, lookback_days=120):
     """Build static lead-lag network using cross-correlation."""
@@ -131,19 +135,21 @@ def compute_leader_influence(edges_df):
 def main():
     """Run enhanced lead-lag network analysis."""
     print("\n" + "="*70)
-    print("🚀 ENHANCED LEAD-LAG NETWORK BUILDER")
+    print("🚀 ENHANCED LEAD-LAG NETWORK BUILDER WITH DELTALAG")
     print("="*70)
     
-    # Get universe
-    universe = get_growth_stocks()[:50]  # Top 50 growth stocks
-    print(f"\nAnalyzing {len(universe)} stocks")
+    # Use centralized ticker list
+    universe = TICKERS
+    print(f"\nAnalyzing {len(universe)} stocks from centralized ticker list")
+    
+    # Create data directory
+    os.makedirs('data', exist_ok=True)
     
     # Build static network
     edges = build_static_lead_lag(universe)
     
     if not edges.empty:
-        # Save edges
-        os.makedirs('data', exist_ok=True)
+        # Save static edges
         edges.to_csv('data/lead_lag_edges.csv', index=False)
         print("\n✓ Saved: data/lead_lag_edges.csv")
         
@@ -154,17 +160,78 @@ def main():
         
         # Print top leaders
         print("\n" + "="*70)
-        print("👑 TOP MARKET LEADERS")
+        print("👑 TOP MARKET LEADERS (Static Analysis)")
         print("="*70)
         print(influence.head(10).to_string(index=False))
         
         # Print strongest relationships
         print("\n" + "="*70)
-        print("🔗 STRONGEST LEAD-LAG RELATIONSHIPS")
+        print("🔗 STRONGEST LEAD-LAG RELATIONSHIPS (Static)")
         print("="*70)
         for i, row in edges.head(10).iterrows():
             print(f"{i+1:2d}. {row['source']:6s} → {row['target']:6s}  |  "
                   f"Lag: {int(row['lag'])}d  |  Corr: {row['correlation']:+.3f}")
+    
+    # Run DeltaLag-Enhanced Time-Varying Analysis
+    print("\n" + "="*70)
+    print("🔬 DELTALAG TIME-VARYING ANALYSIS")
+    print("="*70)
+    
+    try:
+        # Download data for DeltaLag
+        end_date = datetime.now()
+        start_date = end_date - timedelta(days=180)
+        
+        print(f"\nDownloading data for DeltaLag analysis...")
+        data = yf.download(universe, start=start_date, end=end_date, progress=False, auto_adjust=True)
+        
+        if 'Close' in data.columns:
+            prices = data['Close'].dropna(how='all', axis=1)
+            returns = np.log(prices / prices.shift(1)).dropna()
+            
+            print(f"✓ Loaded {len(returns)} days of data for {len(returns.columns)} stocks")
+            
+            # Initialize DeltaLag analyzer
+            analyzer = DeltaLagEnhanced(max_lag=5, window_size=60, step_size=20)
+            
+            # Build time-varying network
+            time_varying_edges = analyzer.build_time_varying_network(returns)
+            
+            if not time_varying_edges.empty:
+                time_varying_edges.to_csv('data/deltalag_time_varying_edges.csv', index=False)
+                print("\n✓ Saved: data/deltalag_time_varying_edges.csv")
+                
+                # Rank leader stability
+                stability = analyzer.rank_leader_stability(time_varying_edges)
+                if not stability.empty:
+                    stability.to_csv('data/deltalag_leader_stability.csv', index=False)
+                    print("✓ Saved: data/deltalag_leader_stability.csv")
+                    
+                    print("\n" + "="*70)
+                    print("📊 TOP STABLE LEADERS (DeltaLag Time-Varying)")
+                    print("="*70)
+                    print(stability.head(10).to_string(index=False))
+                    
+                    # Compare static vs dynamic leaders
+                    if not influence.empty:
+                        print("\n" + "="*70)
+                        print("🔄 STATIC vs DYNAMIC LEADER COMPARISON")
+                        print("="*70)
+                        
+                        static_leaders = set(influence.head(10)['ticker'].values)
+                        dynamic_leaders = set(stability.head(10)['ticker'].values)
+                        
+                        common = static_leaders & dynamic_leaders
+                        static_only = static_leaders - dynamic_leaders
+                        dynamic_only = dynamic_leaders - static_leaders
+                        
+                        print(f"\n✓ Consistent Leaders (both methods): {', '.join(common)}")
+                        print(f"📊 Static-only leaders: {', '.join(static_only)}")
+                        print(f"🔬 Dynamic-only leaders: {', '.join(dynamic_only)}")
+    
+    except Exception as e:
+        print(f"\n⚠️  DeltaLag analysis failed: {e}")
+        print("   Static analysis results still available.")
     
     print("\n" + "="*70)
     print("✅ Analysis Complete!")
