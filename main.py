@@ -29,6 +29,12 @@ def main():
         elif command == 'tech':
             print("\n>>> Scanning Tech Sector <<<")
             run_avengers_pipeline(source='tech')
+        elif command == 'track':
+            print("\n>>> Signal Tracking Report <<<")
+            from signal_tracker import SignalTracker
+            tracker = SignalTracker()
+            tracker.update_from_latest_scan()
+            tracker.generate_report()
         elif command == 'quick':
             tickers = sys.argv[2:] if len(sys.argv) > 2 else ['AAPL', 'MSFT', 'NVDA']
             print(f"\n>>> Quick Scan: {tickers} <<<")
@@ -44,6 +50,7 @@ def main():
         print("  python main.py growth       # Growth stocks")
         print("  python main.py value        # Value stocks")
         print("  python main.py tech         # Tech sector")
+        print("  python main.py track        # Signal tracking report")
         print("  python main.py AAPL MSFT    # Custom tickers")
         print("  python main.py quick AAPL   # Quick scan")
         print()

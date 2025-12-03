@@ -670,6 +670,22 @@ class FinRSPortfolioManager:
         print(">>> PROCESSING BUY SIGNALS <<<")
         print('='*60)
 
+        # Update signal tracker first
+        try:
+            from signal_tracker import SignalTracker
+            tracker = SignalTracker()
+            tracker.update_from_latest_scan()
+            
+            # Check for degrading positions
+            insights = tracker.get_actionable_insights()
+            if insights['degrading_positions']:
+                print(f"\n⚠️  SIGNAL TRACKER ALERT:")
+                for pos in insights['degrading_positions']:
+                    print(f"   {pos['ticker']}: Signal degraded to {pos['current_score']:.1f}/3")
+                    print(f"   → Consider reviewing this position")
+        except Exception as e:
+            print(f" [i] Signal tracker not available: {e}")
+
         # Find latest signals file
         signal_files = sorted(glob(signals_file), reverse=True)
         if not signal_files:
