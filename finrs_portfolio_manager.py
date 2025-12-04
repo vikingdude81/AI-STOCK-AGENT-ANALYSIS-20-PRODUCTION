@@ -686,14 +686,21 @@ class FinRSPortfolioManager:
         except Exception as e:
             print(f" [i] Signal tracker not available: {e}")
 
-        # Find latest signals file
-        signal_files = sorted(glob(signals_file), reverse=True)
-        if not signal_files:
+        # Find latest signals file (check both regular and diversified scans)
+        regular_files = sorted(glob('stock_analysis_*.json'), reverse=True)
+        diversified_files = sorted(glob('diversified_scan_*.json'), reverse=True)
+        
+        # Combine and sort by timestamp (most recent first)
+        all_files = regular_files + diversified_files
+        all_files.sort(reverse=True)
+        
+        if not all_files:
             print(f" [!] No signal files found")
             return
 
-        latest_file = signal_files[0]
-        print(f" [i] Reading signals from: {latest_file}")
+        latest_file = all_files[0]
+        scan_type = "DIVERSIFIED" if "diversified_scan" in latest_file else "REGULAR"
+        print(f" [i] Reading signals from: {latest_file} ({scan_type} SCAN)")
 
         with open(latest_file, 'r') as f:
             signals = json.load(f)
