@@ -1,0 +1,36 @@
+{
+  "signals_history": [
+    {
+      "ticker": "HOOD",
+      "timestamp": "2025-12-04T02:16:28.741307",
+      "technical_score": 2,
+      "position_size": 1.0,
+      "file": "stock_analysis_20251204_021635.json",
+      "executed": true
+    },
+    {
+      "ticker": "HOOD",
+      "timestamp": "2025-12-04T02:16:28.741307",
+      "technical_score": 2,
+      "position_size": 1.0,
+      "file": "stock_analysis_20251204_021635.json",
+      "executed": true
+    }
+  ],
+  "signal_chains": {
+    "HOOD": [
+      {
+        "timestamp": "2025-12-04T02:16:28.741307",
+        "score": 2,
+        "executed": true
+      },
+      {
+        "timestamp": "2025-12-04T02:16:28.741307",
+        "score": 2,
+        "executed": true
+      }
+    ]
+  },
+  "execution_log": [],
+  "missed_signals": []
+}

@@ -1,0 +1,80 @@
+{
+  "timestamp": "2025-12-04T02:20:33.009581",
+  "method": "graph_clustering",
+  "original_signals": 1,
+  "diversified_picks": 1,
+  "buy_signals": [
+    {
+      "ticker": "HOOD",
+      "screening_data": {
+        "ticker": "HOOD",
+        "market_cap": 120167596032,
+        "fcf_yield": 0,
+        "revenue_growth": 1.0,
+        "earnings_growth": 2.595,
+        "sector": "Financial Services",
+        "industry": "Capital Markets"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 0,
+          "metrics": {
+            "total_score": 0,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": [
+            "COIN",
+            "SOFI"
+          ]
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0.042697512739007015
+        },
+        "deltalag": {
+          "signal": 0.012230876753431496,
+          "stability_bonus": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": "True",
+            "mid_trend": "False",
+            "long_trend": "True",
+            "vol_force": "False",
+            "short_return": 4.243371740174484,
+            "mid_return": -6.204377177828624,
+            "long_return": 13.774902461509253,
+            "trends_aligned": "2",
+            "trend_strength": 8.07421712650412,
+            "trend_quality": "DEVELOPING",
+            "trend_accelerating": "False"
+          }
+        },
+        "dynamic_ml": {
+          "pass": "True",
+          "confidence": 0.606948966350885
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "technical_score": 2,
+      "position_size": 1.0,
+      "signal": "BUY"
+    }
+  ]
+}
