@@ -1,0 +1,1014 @@
+{
+  "timestamp": "2025-12-05T06:10:41.124419",
+  "buy_signals": [],
+  "watchlist": [
+    {
+      "ticker": "AMD",
+      "screening_data": {
+        "ticker": "AMD",
+        "market_cap": 351624429568,
+        "fcf_yield": 0,
+        "revenue_growth": 0.356,
+        "earnings_growth": 0.603,
+        "sector": "Technology",
+        "industry": "Semiconductors"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 0,
+          "metrics": {
+            "total_score": 0,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "sector_momentum": {
+          "sector": "Technology",
+          "momentum": 0.005750343253539033
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": false,
+            "mid_trend": false,
+            "long_trend": true,
+            "vol_force": false,
+            "short_return": -0.712546802949432,
+            "mid_return": -9.137568994345646,
+            "long_return": 38.742209974937246,
+            "trends_aligned": 1.0,
+            "trend_strength": 16.19744192407744,
+            "trend_quality": "WEAK",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": true,
+          "confidence": 0.6645428055490289
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "sector": "Technology",
+      "technical_score": 1,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "ASTS",
+      "screening_data": {
+        "ticker": "ASTS",
+        "market_cap": 26691706880,
+        "fcf_yield": 0,
+        "revenue_growth": 12.399,
+        "earnings_growth": 0,
+        "sector": "Technology",
+        "industry": "Communication Equipment"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 0,
+          "metrics": {
+            "total_score": 0,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "sector_momentum": {
+          "sector": "Unknown",
+          "momentum": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": true,
+            "mid_trend": true,
+            "long_trend": true,
+            "vol_force": false,
+            "short_return": 29.270463593636187,
+            "mid_return": 11.289832849873438,
+            "long_return": 89.34063994854084,
+            "trends_aligned": 3.0,
+            "trend_strength": 43.300312130683494,
+            "trend_quality": "STRONG",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.45295246606121264
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "sector": "Unknown",
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "OKLO",
+      "screening_data": {
+        "ticker": "OKLO",
+        "market_cap": 17444984832,
+        "fcf_yield": 0,
+        "revenue_growth": 0,
+        "earnings_growth": 0,
+        "sector": "Utilities",
+        "industry": "Utilities - Independent Power Producers"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 0,
+          "metrics": {
+            "total_score": 0,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "sector_momentum": {
+          "sector": "Unknown",
+          "momentum": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": true,
+            "mid_trend": true,
+            "long_trend": true,
+            "vol_force": false,
+            "short_return": 22.18210208110152,
+            "mid_return": 4.590165363820997,
+            "long_return": 39.61485534775042,
+            "trends_aligned": 3.0,
+            "trend_strength": 22.12904093089098,
+            "trend_quality": "STRONG",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.4340344971592894
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "sector": "Unknown",
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "ACHR",
+      "screening_data": {
+        "ticker": "ACHR",
+        "market_cap": 6570276864,
+        "fcf_yield": 0,
+        "revenue_growth": 0,
+        "earnings_growth": 0,
+        "sector": "Industrials",
+        "industry": "Aerospace & Defense"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 10,
+          "metrics": {
+            "52w_position": "37.0% of range",
+            "total_score": 10,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "sector_momentum": {
+          "sector": "Unknown",
+          "momentum": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": true,
+            "mid_trend": true,
+            "long_trend": true,
+            "vol_force": false,
+            "short_return": 14.890883865115923,
+            "mid_return": 0.78828484146507,
+            "long_return": 5.418139582427672,
+            "trends_aligned": 3.0,
+            "trend_strength": 7.032436096336222,
+            "trend_quality": "STRONG",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.4778653521339676
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "sector": "Unknown",
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "GLXY",
+      "screening_data": {
+        "ticker": "GLXY",
+        "market_cap": 11134999552,
+        "fcf_yield": 0,
+        "revenue_growth": 2.354,
+        "earnings_growth": 0,
+        "sector": "Financial Services",
+        "industry": "Capital Markets"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 10,
+          "metrics": {
+            "52w_position": "38.1% of range",
+            "total_score": 10,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": [
+            "MSTR"
+          ]
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0.04983633703616053
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "sector_momentum": {
+          "sector": "Unknown",
+          "momentum": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": true,
+            "mid_trend": false,
+            "long_trend": false,
+            "vol_force": false,
+            "short_return": 3.685594346041965,
+            "mid_return": -9.249504751702819,
+            "long_return": -4.502948065877854,
+            "trends_aligned": 1.0,
+            "trend_strength": 5.812682387874212,
+            "trend_quality": "WEAK",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": true,
+          "confidence": 0.711716432845465
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "sector": "Unknown",
+      "technical_score": 1,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "MSTR",
+      "screening_data": {
+        "ticker": "MSTR",
+        "market_cap": 53450665984,
+        "fcf_yield": 0,
+        "revenue_growth": 0.109,
+        "earnings_growth": 0,
+        "sector": "Technology",
+        "industry": "Software - Application"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 70,
+          "metrics": {
+            "pe_discount": "61.8%",
+            "pb_ratio": "1.02",
+            "52w_position": "5.4% of range (DEEP VALUE)",
+            "earnings_yield": "13.1% (bargain)",
+            "total_score": 70,
+            "assessment": "DEEP VALUE"
+          }
+        },
+        "ricci": {
+          "cluster": [
+            "GLXY"
+          ]
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0.03685594346041965
+        },
+        "deltalag": {
+          "signal": -0.01345657414791579,
+          "stability_bonus": 0
+        },
+        "sector_momentum": {
+          "sector": "Unknown",
+          "momentum": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": true,
+            "mid_trend": false,
+            "long_trend": false,
+            "vol_force": false,
+            "short_return": 4.983633703616053,
+            "mid_return": -21.58094565767472,
+            "long_return": -42.945217847045726,
+            "trends_aligned": 1.0,
+            "trend_strength": 23.16993240277883,
+            "trend_quality": "WEAK",
+            "trend_accelerating": true
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.23760097890672055
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "sector": "Unknown",
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "MGTI",
+      "screening_data": {
+        "ticker": "MGTI",
+        "market_cap": 434067,
+        "fcf_yield": 0,
+        "revenue_growth": 0,
+        "earnings_growth": 0,
+        "sector": "Financial Services",
+        "industry": "Capital Markets"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 0,
+          "metrics": {}
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "sector_momentum": {
+          "sector": "Unknown",
+          "momentum": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": false,
+            "mid_trend": true,
+            "long_trend": true,
+            "vol_force": false,
+            "short_return": 0.0,
+            "mid_return": 100.0,
+            "long_return": 100.0,
+            "trends_aligned": 2.0,
+            "trend_strength": 66.66666666666667,
+            "trend_quality": "DEVELOPING",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.2312354782209334
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "sector": "Unknown",
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "RXRX",
+      "screening_data": {
+        "ticker": "RXRX",
+        "market_cap": 2564612864,
+        "fcf_yield": 0,
+        "revenue_growth": -0.802,
+        "earnings_growth": 0,
+        "sector": "Healthcare",
+        "industry": "Biotechnology"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 20,
+          "metrics": {
+            "52w_position": "15.2% of range (DEEP VALUE)",
+            "total_score": 20,
+            "assessment": "FAIR VALUE"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "sector_momentum": {
+          "sector": "Unknown",
+          "momentum": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": true,
+            "mid_trend": true,
+            "long_trend": true,
+            "vol_force": false,
+            "short_return": 6.263497941361185,
+            "mid_return": 6.493510782815948,
+            "long_return": 1.4433025368622232,
+            "trends_aligned": 3.0,
+            "trend_strength": 4.733437087013119,
+            "trend_quality": "STRONG",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.3988244404465045
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "sector": "Unknown",
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "SPCE",
+      "screening_data": {
+        "ticker": "SPCE",
+        "market_cap": 283769088,
+        "fcf_yield": 0,
+        "revenue_growth": -0.092,
+        "earnings_growth": 0,
+        "sector": "Industrials",
+        "industry": "Aerospace & Defense"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 10,
+          "metrics": {
+            "pb_ratio": "1.26",
+            "total_score": 10,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "sector_momentum": {
+          "sector": "Unknown",
+          "momentum": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": true,
+            "mid_trend": true,
+            "long_trend": true,
+            "vol_force": false,
+            "short_return": 16.02066935124762,
+            "mid_return": 25.418990692884357,
+            "long_return": 37.73005473169098,
+            "trends_aligned": 3.0,
+            "trend_strength": 26.38990492527432,
+            "trend_quality": "STRONG",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.3978798227195436
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "sector": "Unknown",
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "LU",
+      "screening_data": {
+        "ticker": "LU",
+        "market_cap": 2210056704,
+        "fcf_yield": 0,
+        "revenue_growth": -0.311,
+        "earnings_growth": 0,
+        "sector": "Financial Services",
+        "industry": "Credit Services"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 40,
+          "metrics": {
+            "pb_ratio": "0.02 (below NAV)",
+            "52w_position": "13.6% of range (DEEP VALUE)",
+            "total_score": 40,
+            "assessment": "UNDERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "sector_momentum": {
+          "sector": "Unknown",
+          "momentum": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": true,
+            "mid_trend": false,
+            "long_trend": false,
+            "vol_force": false,
+            "short_return": 1.9999980926513672,
+            "mid_return": -9.574467635395756,
+            "long_return": -15.562914952934436,
+            "trends_aligned": 1.0,
+            "trend_strength": 9.045793560327185,
+            "trend_quality": "WEAK",
+            "trend_accelerating": true
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.19475797459649344
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "sector": "Unknown",
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "SIG",
+      "screening_data": {
+        "ticker": "SIG",
+        "market_cap": 3498593024,
+        "fcf_yield": 0,
+        "revenue_growth": 0.031,
+        "earnings_growth": 3.083,
+        "sector": "Consumer Cyclical",
+        "industry": "Luxury Goods"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 0,
+          "metrics": {
+            "total_score": 0,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "sector_momentum": {
+          "sector": "Unknown",
+          "momentum": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": false,
+            "mid_trend": false,
+            "long_trend": false,
+            "vol_force": false,
+            "short_return": -15.11582115164244,
+            "mid_return": -14.80962520715181,
+            "long_return": -8.423093497724166,
+            "trends_aligned": 0.0,
+            "trend_strength": 12.782846618839471,
+            "trend_quality": "BEARISH",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.30349176720375737
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "sector": "Unknown",
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "CLOV",
+      "screening_data": {
+        "ticker": "CLOV",
+        "market_cap": 1374363648,
+        "fcf_yield": 0,
+        "revenue_growth": 0.501,
+        "earnings_growth": 0,
+        "sector": "Healthcare",
+        "industry": "Healthcare Plans"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 20,
+          "metrics": {
+            "52w_position": "18.8% of range (DEEP VALUE)",
+            "total_score": 20,
+            "assessment": "FAIR VALUE"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "sector_momentum": {
+          "sector": "Unknown",
+          "momentum": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": true,
+            "mid_trend": true,
+            "long_trend": false,
+            "vol_force": false,
+            "short_return": 6.8273122748129245,
+            "mid_return": 1.9157161971084191,
+            "long_return": -15.286624300547114,
+            "trends_aligned": 2.0,
+            "trend_strength": 8.009884257489487,
+            "trend_quality": "DEVELOPING",
+            "trend_accelerating": true
+          }
+        },
+        "dynamic_ml": {
+          "pass": true,
+          "confidence": 0.8196454678362575
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "sector": "Unknown",
+      "technical_score": 1,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "HSBC",
+      "screening_data": {
+        "ticker": "HSBC",
+        "market_cap": 246193815552,
+        "fcf_yield": 0,
+        "revenue_growth": 0.048,
+        "earnings_growth": -0.166,
+        "sector": "Financial Services",
+        "industry": "Banks - Diversified"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 20,
+          "metrics": {
+            "pe_discount": "24.5%",
+            "earnings_yield": "6.6%",
+            "total_score": 20,
+            "assessment": "FAIR VALUE"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "sector_momentum": {
+          "sector": "Unknown",
+          "momentum": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": true,
+            "mid_trend": true,
+            "long_trend": true,
+            "vol_force": false,
+            "short_return": 0.7728996543828748,
+            "mid_return": 0.2796768875229283,
+            "long_return": 4.412076074666982,
+            "trends_aligned": 3.0,
+            "trend_strength": 1.8215508721909284,
+            "trend_quality": "STRONG",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": true,
+          "confidence": 0.596981123864653
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "sector": "Unknown",
+      "technical_score": 1,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    }
+  ],
+  "rejected": [],
+  "market_conditions": {
+    "position_size": 1.0,
+    "status": "FULL"
+  },
+  "coarse_grain": {
+    "sectors_analyzed": [
+      "Consumer Discretionary",
+      "Technology",
+      "Financials",
+      "Communication Services"
+    ],
+    "risk_on_sectors": [
+      "Technology",
+      "Consumer Discretionary",
+      "Financials"
+    ],
+    "risk_off_sectors": [
+      "Communication Services"
+    ]
+  },
+  "distributional_risk": {
+    "regime": "HIGH_TAIL_RISK",
+    "metrics": {
+      "kurtosis": 6.870160517302253,
+      "skewness": 2.873557002753155,
+      "cs_volatility": 0.27462177325769754,
+      "kurtosis_trend": 4.0392758824810695,
+      "risk_regime": "HIGH_TAIL_RISK",
+      "sector_metrics": {}
+    }
+  }
+}
