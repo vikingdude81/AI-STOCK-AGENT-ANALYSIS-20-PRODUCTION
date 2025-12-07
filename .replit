@@ -1,5 +1,5 @@
 entrypoint = "main.py"
-modules = ["python-3.11"]
+modules = ["python-3.11", "nodejs-20"]
 
 [nix]
 channel = "stable-25_05"
@@ -28,18 +28,11 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Stock Analysis"
-
-[[workflows.workflow]]
-name = "Stock Analysis"
-author = "agent"
+args = "Dashboard"
 
 [[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python main.py growth"
-
-[workflows.workflow.metadata]
-outputType = "console"
+task = "workflow.run"
+args = "API Server"
 
 [[workflows.workflow]]
 name = "FinRS Portfolio Manager"
@@ -89,3 +82,35 @@ mode = "sequential"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python build_lead_lag_network.py"
+
+[[workflows.workflow]]
+name = "Dashboard"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "cd client && npm run dev"
+waitForPort = 5000
+
+[workflows.workflow.metadata]
+outputType = "webview"
+
+[[workflows.workflow]]
+name = "API Server"
+author = "agent"
+
+[workflows.workflow.metadata]
+outputType = "console"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python server/api.py"
+waitForPort = 8000
+
+[[ports]]
+localPort = 5000
+externalPort = 80
+
+[[ports]]
+localPort = 8000
+externalPort = 8000

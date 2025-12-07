@@ -1,0 +1,81 @@
+{
+  "timestamp": "2025-12-06T05:06:12.563315",
+  "method": "graph_clustering",
+  "original_signals": 1,
+  "diversified_picks": 1,
+  "buy_signals": [
+    {
+      "ticker": "SOFI",
+      "screening_data": {
+        "ticker": "SOFI",
+        "market_cap": 33499990016,
+        "fcf_yield": 0,
+        "revenue_growth": 0.378,
+        "earnings_growth": 1.059,
+        "sector": "Financial Services",
+        "industry": "Credit Services"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 0,
+          "metrics": {
+            "total_score": 0,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": [
+            "AFRM",
+            "HOOD",
+            "UPST"
+          ]
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0.04280006021211791
+        },
+        "deltalag": {
+          "signal": 0.010682371902563347,
+          "stability_bonus": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": "False",
+            "mid_trend": "False",
+            "long_trend": "True",
+            "vol_force": "False",
+            "short_return": -4.305890356299679,
+            "mid_return": -1.5242765394623103,
+            "long_return": 4.632773954539449,
+            "trends_aligned": "1",
+            "trend_strength": 3.4876469501004794,
+            "trend_quality": "WEAK",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": "True",
+          "confidence": 0.7448272364164743
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "technical_score": 2,
+      "position_size": 1.0,
+      "signal": "BUY"
+    }
+  ]
+}

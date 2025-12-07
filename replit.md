@@ -6,12 +6,21 @@
 ## Project Structure
 ```
 .
-├── main.py                          # Main entry point
+├── main.py                          # Main entry point for CLI
 ├── ai_stock_agent_analysis.py       # Core 8-agent analysis pipeline
+├── server/
+│   └── api.py                       # Flask API backend (port 8000)
+├── client/                          # React dashboard frontend
+│   ├── src/
+│   │   ├── App.jsx                  # Main dashboard component
+│   │   └── index.css                # Tailwind CSS styles
+│   ├── vite.config.js               # Vite configuration (port 5000)
+│   └── package.json                 # Node dependencies
 ├── replit_runner.py                 # Scheduled runner with alerts
 ├── scheduler.py                     # Alternative scheduler
 ├── backtest_stock_agents.py         # Backtesting functionality
-├── quick_test.py                    # Quick test script
+├── finrs_portfolio_manager.py       # Portfolio management
+├── signal_tracker.py                # Signal tracking
 └── AI_STOCK_AGENT_SYSTEM_DOCUMENTATION.md  # Full system docs
 ```
 
@@ -25,7 +34,23 @@
 7. **MS-HGFN Timing** - Multi-scale trend alignment
 8. **Dynamic ML Vote** - Machine learning confirmation
 
-## Usage (Console Output)
+## Web Dashboard
+
+### Running the Dashboard
+The dashboard runs on two workflows:
+- **Dashboard**: React frontend on port 5000 (exposed to internet)
+- **API Server**: Flask backend on port 8000 (internal)
+
+### Dashboard Features
+- **Overview Tab**: Market scan controls, summary metrics, sector distribution, value assessment charts
+- **Signals Tab**: List of current buy signals with detailed analysis
+- **Watchlist Tab**: Stocks being monitored, searchable by ticker/sector
+- **Portfolio Tab**: Track portfolio value, positions, and signal history
+
+### Running Scans from Dashboard
+Click any scan button (Growth, Value, Tech, Consumer, Healthcare) to run a market scan. Results update automatically.
+
+## CLI Usage (Console Output)
 
 ```bash
 # Default growth stocks analysis
@@ -48,29 +73,43 @@ python main.py quick AAPL TSLA
 - **Growth**: High-growth small/mid cap stocks (HIMS, CAVA, DDOG, etc.)
 - **Value**: Value-oriented stocks (VZ, T, WBA, etc.)
 - **Tech**: Technology sector stocks
+- **Consumer**: Consumer sector stocks
+- **Healthcare**: Healthcare sector stocks
 - **SP500**: Full S&P 500 universe
 - **NASDAQ100**: NASDAQ-100 stocks
 
-## Output
-The system generates:
-- Console output with detailed analysis
-- JSON files with results (timestamped)
-- Buy signals, watchlist, and rejected stocks
+## Output Files
+- `stock_analysis_YYYYMMDD_HHMMSS.json` - Individual scan results
+- `full_market_scan_YYYYMMDD_HHMMSS.json` - Combined market scan results
+- `finrs_portfolio.json` - Portfolio state
+- `signal_tracker.json` - Historical signal tracking
+
+## API Endpoints
+- `GET /api/health` - Health check
+- `GET /api/latest` - Latest scan results
+- `GET /api/scans` - List all scans
+- `GET /api/scan/<filename>` - Get specific scan
+- `GET /api/full-market-scan` - Full market scan data
+- `GET /api/portfolio` - Portfolio data
+- `GET /api/signal-history` - Signal history
+- `POST /api/run-scan` - Run a new scan (body: `{"type": "growth"}`)
+- `GET /api/workflow-status/<id>` - Check workflow status
 
 ## Recent Changes
+- 2025-12-07: Added Web Dashboard
+  - React frontend with Recharts visualizations
+  - Flask API backend for serving data and running scans
+  - Tabs for Overview, Signals, Watchlist, Portfolio
+  - Run scans directly from the dashboard
 - 2025-11-27: Major efficiency improvements
   - Added DataCache class to eliminate 80%+ redundant API calls
   - Pre-fetches all stock info and price data in one batch call
-  - Pre-computes correlation matrix for Ricci agent (O(N) vs O(N²) API calls)
-  - Added TICKER_TO_SECTOR reverse lookup (O(1) vs O(N) per lookup)
-  - Added EXCLUDED_TICKERS set to filter delisted stocks (ETAL, TCBP, BIRD)
-  - Fixed all pct_change() deprecation warnings with fill_method=None
-  - Updated all 8 agent functions to accept optional cache parameter
+  - Pre-computes correlation matrix for Ricci agent
 - 2025-11-26: Initial project setup on Replit
-- Configured console workflow for stock analysis
-- Installed all required dependencies (yfinance, scikit-learn, pandas, etc.)
 
 ## Architecture Notes
+- Frontend: React + Vite + Tailwind CSS + Recharts
+- Backend: Flask + Flask-CORS
+- Vite proxies `/api` requests to Flask backend on port 8000
 - DataCache class centralizes all stock data fetching at pipeline start
 - Agents receive cache via optional parameter, falling back to direct API calls if unavailable
-- Correlation matrix computed once and shared across Ricci peer detection for all stocks

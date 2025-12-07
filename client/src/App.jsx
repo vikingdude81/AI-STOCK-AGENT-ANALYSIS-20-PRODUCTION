@@ -1,0 +1,594 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { 
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer,
+  PieChart, Pie, Cell, LineChart, Line
+} from 'recharts';
+import { 
+  TrendingUp, Activity, Shield, Zap, Search, BarChart2, Tag, Play, RefreshCw, 
+  DollarSign, AlertTriangle, Clock, CheckCircle, XCircle
+} from 'lucide-react';
+import './index.css';
+
+const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#82ca9d', '#ffc658'];
+
+const getSourceColor = (source) => {
+  switch (source) {
+    case 'growth': return 'bg-purple-100 text-purple-800';
+    case 'value': return 'bg-blue-100 text-blue-800';
+    case 'tech': return 'bg-indigo-100 text-indigo-800';
+    case 'consumer': return 'bg-pink-100 text-pink-800';
+    case 'healthcare': return 'bg-emerald-100 text-emerald-800';
+    default: return 'bg-slate-100 text-slate-800';
+  }
+};
+
+const getAssessmentColor = (assessment) => {
+  switch (assessment) {
+    case 'UNDERVALUED': return 'text-emerald-600';
+    case 'FAIR VALUE': return 'text-blue-600';
+    case 'OVERVALUED': return 'text-rose-600';
+    default: return 'text-slate-600';
+  }
+};
+
+const Card = ({ children, className = "" }) => (
+  <div className={`bg-white rounded-lg shadow-md p-4 border border-slate-100 ${className}`}>
+    {children}
+  </div>
+);
+
+const Badge = ({ children, color = "blue", className = "" }) => {
+  const styles = {
+    blue: "bg-blue-100 text-blue-800",
+    green: "bg-emerald-100 text-emerald-800",
+    red: "bg-rose-100 text-rose-800",
+    yellow: "bg-amber-100 text-amber-800",
+    purple: "bg-purple-100 text-purple-800",
+  };
+  return (
+    <span className={`px-2 py-1 rounded-full text-xs font-semibold ${styles[color] || styles.blue} ${className}`}>
+      {children}
+    </span>
+  );
+};
+
+const Metric = ({ label, value, subtext, icon: Icon, trend }) => (
+  <div className="flex items-start space-x-3">
+    <div className="p-2 bg-slate-100 rounded-lg">
+      {Icon && <Icon className="w-5 h-5 text-slate-600" />}
+    </div>
+    <div>
+      <p className="text-sm text-slate-500 font-medium">{label}</p>
+      <div className="flex items-baseline space-x-2">
+        <h4 className="text-xl font-bold text-slate-900">{value}</h4>
+        {trend !== undefined && (
+          <span className={`text-xs font-medium ${trend > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+            {trend > 0 ? '+' : ''}{trend}%
+          </span>
+        )}
+      </div>
+      {subtext && <p className="text-xs text-slate-400 mt-1">{subtext}</p>}
+    </div>
+  </div>
+);
+
+const LoadingSpinner = () => (
+  <div className="flex items-center justify-center p-8">
+    <RefreshCw className="w-8 h-8 text-blue-500 animate-spin" />
+  </div>
+);
+
+const StockRow = ({ stock, onClick, isSelected }) => {
+  const trendQuality = stock.agents?.mshgfn?.trend_data?.trend_quality || 'N/A';
+  const confidence = stock.agents?.dynamic_ml?.confidence || 0;
+  const assessment = stock.agents?.value_score?.metrics?.assessment || 'N/A';
+  const shortReturn = stock.agents?.mshgfn?.trend_data?.short_return || 0;
+  
+  return (
+    <tr 
+      onClick={() => onClick(stock)}
+      className={`cursor-pointer hover:bg-slate-50 transition-colors ${isSelected ? 'bg-blue-50' : ''}`}
+    >
+      <td className="px-4 py-3">
+        <div className="flex items-center space-x-2">
+          <span className="font-bold text-slate-800">{stock.ticker}</span>
+          {stock.signal === 'BUY' && <Badge color="green">BUY</Badge>}
+        </div>
+      </td>
+      <td className="px-4 py-3">
+        <span className={`px-2 py-1 rounded text-xs font-medium ${getSourceColor(stock.source)}`}>
+          {stock.source || 'unknown'}
+        </span>
+      </td>
+      <td className="px-4 py-3 text-sm text-slate-600">{stock.screening_data?.sector || 'N/A'}</td>
+      <td className="px-4 py-3">
+        <span className={`text-sm font-medium ${getAssessmentColor(assessment)}`}>
+          {assessment}
+        </span>
+      </td>
+      <td className="px-4 py-3">
+        <span className={`text-sm ${shortReturn >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+          {shortReturn >= 0 ? '+' : ''}{shortReturn.toFixed(2)}%
+        </span>
+      </td>
+      <td className="px-4 py-3 text-sm text-slate-600">{trendQuality}</td>
+      <td className="px-4 py-3">
+        <div className="flex items-center">
+          <div className="w-16 h-2 bg-slate-200 rounded-full overflow-hidden">
+            <div 
+              className="h-full bg-blue-500 rounded-full" 
+              style={{ width: `${confidence * 100}%` }}
+            />
+          </div>
+          <span className="ml-2 text-xs text-slate-500">{(confidence * 100).toFixed(0)}%</span>
+        </div>
+      </td>
+    </tr>
+  );
+};
+
+const StockDetail = ({ stock }) => {
+  if (!stock) return null;
+  
+  const agents = stock.agents || {};
+  const screening = stock.screening_data || {};
+  const trendData = agents.mshgfn?.trend_data || {};
+  
+  return (
+    <Card className="mt-4">
+      <div className="flex justify-between items-start mb-4">
+        <div>
+          <h3 className="text-2xl font-bold text-slate-900">{stock.ticker}</h3>
+          <p className="text-slate-500">{screening.industry || 'Industry N/A'}</p>
+        </div>
+        {stock.signal === 'BUY' && (
+          <Badge color="green" className="text-lg px-4 py-2">BUY SIGNAL</Badge>
+        )}
+      </div>
+      
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+        <div className="bg-slate-50 p-3 rounded">
+          <p className="text-xs text-slate-500">Market Cap</p>
+          <p className="font-bold">${((screening.market_cap || 0) / 1e9).toFixed(1)}B</p>
+        </div>
+        <div className="bg-slate-50 p-3 rounded">
+          <p className="text-xs text-slate-500">Sector</p>
+          <p className="font-bold">{screening.sector || 'N/A'}</p>
+        </div>
+        <div className="bg-slate-50 p-3 rounded">
+          <p className="text-xs text-slate-500">Trend Strength</p>
+          <p className="font-bold">{trendData.trend_strength?.toFixed(2) || 'N/A'}</p>
+        </div>
+        <div className="bg-slate-50 p-3 rounded">
+          <p className="text-xs text-slate-500">ML Confidence</p>
+          <p className="font-bold">{((agents.dynamic_ml?.confidence || 0) * 100).toFixed(0)}%</p>
+        </div>
+      </div>
+      
+      <div className="grid grid-cols-3 gap-4">
+        <div className="text-center p-3 bg-emerald-50 rounded">
+          <p className="text-xs text-slate-500">Short Return</p>
+          <p className={`font-bold ${(trendData.short_return || 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+            {(trendData.short_return || 0) >= 0 ? '+' : ''}{(trendData.short_return || 0).toFixed(2)}%
+          </p>
+        </div>
+        <div className="text-center p-3 bg-blue-50 rounded">
+          <p className="text-xs text-slate-500">Mid Return</p>
+          <p className={`font-bold ${(trendData.mid_return || 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+            {(trendData.mid_return || 0) >= 0 ? '+' : ''}{(trendData.mid_return || 0).toFixed(2)}%
+          </p>
+        </div>
+        <div className="text-center p-3 bg-purple-50 rounded">
+          <p className="text-xs text-slate-500">Long Return</p>
+          <p className={`font-bold ${(trendData.long_return || 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+            {(trendData.long_return || 0) >= 0 ? '+' : ''}{(trendData.long_return || 0).toFixed(2)}%
+          </p>
+        </div>
+      </div>
+    </Card>
+  );
+};
+
+const WorkflowControls = ({ onRunScan, isLoading, lastRun }) => {
+  const scanTypes = [
+    { id: 'growth', name: 'Growth Stocks', icon: TrendingUp },
+    { id: 'value', name: 'Value Stocks', icon: DollarSign },
+    { id: 'tech', name: 'Tech Sector', icon: Zap },
+    { id: 'consumer', name: 'Consumer', icon: Tag },
+    { id: 'healthcare', name: 'Healthcare', icon: Shield },
+  ];
+  
+  return (
+    <Card className="mb-6">
+      <h3 className="text-lg font-semibold mb-4 flex items-center">
+        <Play className="w-5 h-5 mr-2 text-blue-500" />
+        Run Market Scan
+      </h3>
+      <div className="flex flex-wrap gap-2">
+        {scanTypes.map(({ id, name, icon: Icon }) => (
+          <button
+            key={id}
+            onClick={() => onRunScan(id)}
+            disabled={isLoading}
+            className={`flex items-center px-4 py-2 rounded-lg font-medium transition-all
+              ${isLoading 
+                ? 'bg-slate-100 text-slate-400 cursor-not-allowed' 
+                : 'bg-blue-500 text-white hover:bg-blue-600 active:bg-blue-700'}`}
+          >
+            <Icon className="w-4 h-4 mr-2" />
+            {name}
+          </button>
+        ))}
+      </div>
+      {lastRun && (
+        <p className="text-xs text-slate-400 mt-3 flex items-center">
+          <Clock className="w-3 h-3 mr-1" />
+          Last scan: {new Date(lastRun).toLocaleString()}
+        </p>
+      )}
+    </Card>
+  );
+};
+
+const App = () => {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [selectedStock, setSelectedStock] = useState(null);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [activeTab, setActiveTab] = useState('overview');
+  const [isRunning, setIsRunning] = useState(false);
+  const [portfolio, setPortfolio] = useState(null);
+  const [signalHistory, setSignalHistory] = useState([]);
+  
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const [latestRes, portfolioRes, signalsRes] = await Promise.all([
+        fetch('/api/latest'),
+        fetch('/api/portfolio'),
+        fetch('/api/signal-history')
+      ]);
+      
+      let latestData = { buy_signals: [], watchlist: [], timestamp: null };
+      let portfolioData = { positions: [], cash: 100000, total_value: 100000 };
+      let signalsData = { signals: [] };
+      
+      if (latestRes.ok) {
+        latestData = await latestRes.json();
+        if (latestData.error) {
+          latestData = { buy_signals: [], watchlist: [], timestamp: null };
+        }
+      }
+      
+      if (portfolioRes.ok) {
+        portfolioData = await portfolioRes.json();
+      }
+      
+      if (signalsRes.ok) {
+        signalsData = await signalsRes.json();
+      }
+      
+      setData(latestData);
+      setPortfolio(portfolioData);
+      setSignalHistory(signalsData.signals || []);
+      
+      if (latestData.buy_signals?.length > 0) {
+        setSelectedStock(latestData.buy_signals[0]);
+      } else if (latestData.watchlist?.length > 0) {
+        setSelectedStock(latestData.watchlist[0]);
+      }
+    } catch (error) {
+      console.error('Error fetching data:', error);
+      setData({ buy_signals: [], watchlist: [], timestamp: null });
+      setPortfolio({ positions: [], cash: 100000, total_value: 100000 });
+      setSignalHistory([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+  
+  useEffect(() => {
+    fetchData();
+  }, []);
+  
+  const handleRunScan = async (scanType) => {
+    setIsRunning(true);
+    try {
+      const res = await fetch('/api/run-scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: scanType })
+      });
+      const result = await res.json();
+      
+      const checkStatus = async () => {
+        const statusRes = await fetch(`/api/workflow-status/${result.workflow_id}`);
+        const status = await statusRes.json();
+        
+        if (status.status === 'completed') {
+          setIsRunning(false);
+          fetchData();
+        } else if (status.status === 'running') {
+          setTimeout(checkStatus, 3000);
+        } else {
+          setIsRunning(false);
+        }
+      };
+      
+      setTimeout(checkStatus, 5000);
+    } catch (error) {
+      console.error('Error running scan:', error);
+      setIsRunning(false);
+    }
+  };
+  
+  const allStocks = useMemo(() => {
+    if (!data) return [];
+    return [...(data.buy_signals || []), ...(data.watchlist || [])];
+  }, [data]);
+  
+  const filteredStocks = useMemo(() => {
+    return allStocks.filter(s => 
+      (s.ticker || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
+      (s.screening_data?.sector || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (s.source || '').toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  }, [allStocks, searchTerm]);
+  
+  const sectorData = useMemo(() => {
+    const sectors = {};
+    allStocks.forEach(stock => {
+      const sector = stock.screening_data?.sector || 'Unknown';
+      sectors[sector] = (sectors[sector] || 0) + 1;
+    });
+    return Object.entries(sectors).map(([name, value]) => ({ name, value }));
+  }, [allStocks]);
+  
+  const assessmentData = useMemo(() => {
+    const assessments = { UNDERVALUED: 0, 'FAIR VALUE': 0, OVERVALUED: 0 };
+    allStocks.forEach(stock => {
+      const assessment = stock.agents?.value_score?.metrics?.assessment;
+      if (assessment && assessments.hasOwnProperty(assessment)) {
+        assessments[assessment]++;
+      }
+    });
+    return Object.entries(assessments).map(([name, value]) => ({ name, value }));
+  }, [allStocks]);
+  
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-100 flex items-center justify-center">
+        <LoadingSpinner />
+      </div>
+    );
+  }
+  
+  return (
+    <div className="min-h-screen bg-slate-100 p-4 md:p-6">
+      <div className="max-w-7xl mx-auto">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
+          <div>
+            <h1 className="text-3xl font-bold text-slate-900">AI Stock Agent Dashboard</h1>
+            <p className="text-slate-500">8-Agent Quantitative Analysis System</p>
+          </div>
+          <div className="flex items-center space-x-3 mt-4 md:mt-0">
+            <button
+              onClick={fetchData}
+              className="flex items-center px-4 py-2 bg-white border border-slate-200 rounded-lg hover:bg-slate-50"
+            >
+              <RefreshCw className="w-4 h-4 mr-2" />
+              Refresh
+            </button>
+            {data?.timestamp && (
+              <span className="text-sm text-slate-500">
+                Updated: {new Date(data.timestamp).toLocaleString()}
+              </span>
+            )}
+          </div>
+        </div>
+        
+        <div className="flex space-x-1 mb-6 bg-white rounded-lg p-1 shadow-sm">
+          {['overview', 'signals', 'watchlist', 'portfolio'].map(tab => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`px-4 py-2 rounded-md font-medium transition-colors capitalize
+                ${activeTab === tab ? 'bg-blue-500 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+        
+        {activeTab === 'overview' && (
+          <>
+            <WorkflowControls 
+              onRunScan={handleRunScan} 
+              isLoading={isRunning} 
+              lastRun={data?.timestamp}
+            />
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+              <Card>
+                <Metric 
+                  label="Buy Signals" 
+                  value={data?.buy_signals?.length || 0}
+                  icon={TrendingUp}
+                  subtext="Strong conviction picks"
+                />
+              </Card>
+              <Card>
+                <Metric 
+                  label="Watchlist" 
+                  value={data?.watchlist?.length || 0}
+                  icon={Search}
+                  subtext="Stocks being monitored"
+                />
+              </Card>
+              <Card>
+                <Metric 
+                  label="Market Status" 
+                  value={data?.market_conditions?.status || 'N/A'}
+                  icon={Activity}
+                  subtext={`Position size: ${(data?.market_conditions?.position_size || 0) * 100}%`}
+                />
+              </Card>
+              <Card>
+                <Metric 
+                  label="Risk Regime" 
+                  value={data?.distributional_risk?.regime?.replace(/_/g, ' ') || 'N/A'}
+                  icon={Shield}
+                  subtext={`Kurtosis: ${data?.distributional_risk?.metrics?.kurtosis?.toFixed(2) || 'N/A'}`}
+                />
+              </Card>
+            </div>
+            
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+              <Card>
+                <h3 className="text-lg font-semibold mb-4">Sector Distribution</h3>
+                <ResponsiveContainer width="100%" height={250}>
+                  <PieChart>
+                    <Pie
+                      data={sectorData}
+                      cx="50%"
+                      cy="50%"
+                      outerRadius={80}
+                      fill="#8884d8"
+                      dataKey="value"
+                      label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                    >
+                      {sectorData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <RechartsTooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              </Card>
+              
+              <Card>
+                <h3 className="text-lg font-semibold mb-4">Value Assessment</h3>
+                <ResponsiveContainer width="100%" height={250}>
+                  <BarChart data={assessmentData}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="name" />
+                    <YAxis />
+                    <RechartsTooltip />
+                    <Bar dataKey="value" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </Card>
+            </div>
+          </>
+        )}
+        
+        {(activeTab === 'signals' || activeTab === 'watchlist') && (
+          <>
+            <Card className="mb-6">
+              <div className="flex items-center mb-4">
+                <Search className="w-5 h-5 text-slate-400 mr-2" />
+                <input
+                  type="text"
+                  placeholder="Search by ticker, sector, or source..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="flex-1 outline-none text-slate-700"
+                />
+              </div>
+            </Card>
+            
+            <Card>
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b border-slate-200">
+                      <th className="text-left px-4 py-3 text-sm font-semibold text-slate-600">Ticker</th>
+                      <th className="text-left px-4 py-3 text-sm font-semibold text-slate-600">Source</th>
+                      <th className="text-left px-4 py-3 text-sm font-semibold text-slate-600">Sector</th>
+                      <th className="text-left px-4 py-3 text-sm font-semibold text-slate-600">Assessment</th>
+                      <th className="text-left px-4 py-3 text-sm font-semibold text-slate-600">Return</th>
+                      <th className="text-left px-4 py-3 text-sm font-semibold text-slate-600">Trend</th>
+                      <th className="text-left px-4 py-3 text-sm font-semibold text-slate-600">Confidence</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(activeTab === 'signals' 
+                      ? (data?.buy_signals || []).filter(s => 
+                          (s.ticker || '').toLowerCase().includes(searchTerm.toLowerCase()))
+                      : filteredStocks.filter(s => !s.signal || s.signal !== 'BUY')
+                    ).map(stock => (
+                      <StockRow 
+                        key={stock.ticker} 
+                        stock={stock} 
+                        onClick={setSelectedStock}
+                        isSelected={selectedStock?.ticker === stock.ticker}
+                      />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {filteredStocks.length === 0 && (
+                <p className="text-center py-8 text-slate-400">No stocks match your search</p>
+              )}
+            </Card>
+            
+            {selectedStock && <StockDetail stock={selectedStock} />}
+          </>
+        )}
+        
+        {activeTab === 'portfolio' && (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+              <Card>
+                <Metric 
+                  label="Total Value" 
+                  value={`$${((portfolio?.total_value || 0) / 1000).toFixed(1)}K`}
+                  icon={DollarSign}
+                />
+              </Card>
+              <Card>
+                <Metric 
+                  label="Cash" 
+                  value={`$${((portfolio?.cash || 0) / 1000).toFixed(1)}K`}
+                  icon={Activity}
+                />
+              </Card>
+              <Card>
+                <Metric 
+                  label="Positions" 
+                  value={portfolio?.positions?.length || 0}
+                  icon={BarChart2}
+                />
+              </Card>
+            </div>
+            
+            <Card>
+              <h3 className="text-lg font-semibold mb-4">Signal History</h3>
+              {signalHistory.length > 0 ? (
+                <div className="space-y-2">
+                  {signalHistory.slice(0, 10).map((signal, i) => (
+                    <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded">
+                      <div className="flex items-center space-x-3">
+                        <span className="font-bold">{signal.ticker}</span>
+                        <Badge color={signal.action === 'BUY' ? 'green' : 'red'}>{signal.action}</Badge>
+                      </div>
+                      <span className="text-sm text-slate-500">{signal.date}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-slate-400 text-center py-4">No signal history available</p>
+              )}
+            </Card>
+          </>
+        )}
+        
+        <footer className="mt-8 text-center text-sm text-slate-400">
+          AI Stock Agent Analysis System - Academic Research-Based Multi-Agent Framework
+        </footer>
+      </div>
+    </div>
+  );
+};
+
+export default App;
