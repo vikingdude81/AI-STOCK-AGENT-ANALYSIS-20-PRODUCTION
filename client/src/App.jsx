@@ -740,6 +740,7 @@ const App = () => {
   const [portfolio, setPortfolio] = useState(null);
   const [signalHistory, setSignalHistory] = useState({ signals_history: [], signal_chains: {}, missed_signals: [] });
   const [showAgentsInfo, setShowAgentsInfo] = useState(false);
+  const [selectedValuation, setSelectedValuation] = useState(null);
   
   const fetchData = async () => {
     setLoading(true);
@@ -855,6 +856,21 @@ const App = () => {
     });
     return Object.entries(assessments).map(([name, value]) => ({ name, value }));
   }, [allStocks]);
+  
+  const stocksByValuation = useMemo(() => {
+    if (!selectedValuation) return [];
+    return allStocks.filter(stock => {
+      const assessment = stock.agents?.value_score?.metrics?.assessment;
+      return assessment === selectedValuation;
+    });
+  }, [allStocks, selectedValuation]);
+  
+  const handleValuationClick = (data) => {
+    if (data && data.activePayload && data.activePayload[0]) {
+      const clickedCategory = data.activePayload[0].payload.name;
+      setSelectedValuation(selectedValuation === clickedCategory ? null : clickedCategory);
+    }
+  };
   
   if (loading) {
     return (
@@ -975,16 +991,70 @@ const App = () => {
               </Card>
               
               <Card>
-                <h3 className="text-lg font-semibold mb-4">Value Assessment</h3>
-                <ResponsiveContainer width="100%" height={250}>
-                  <BarChart data={assessmentData}>
+                <h3 className="text-lg font-semibold mb-2">Value Assessment</h3>
+                <p className="text-xs text-slate-500 mb-4">Click a bar to see stocks in that category</p>
+                <ResponsiveContainer width="100%" height={200}>
+                  <BarChart data={assessmentData} onClick={handleValuationClick} style={{ cursor: 'pointer' }}>
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis dataKey="name" />
                     <YAxis />
                     <RechartsTooltip />
-                    <Bar dataKey="value" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="value" radius={[4, 4, 0, 0]}>
+                      {assessmentData.map((entry, index) => (
+                        <Cell 
+                          key={`cell-${index}`} 
+                          fill={entry.name === selectedValuation ? '#1d4ed8' : entry.name === 'UNDERVALUED' ? '#10b981' : entry.name === 'OVERVALUED' ? '#ef4444' : '#3b82f6'}
+                          stroke={entry.name === selectedValuation ? '#1e40af' : 'none'}
+                          strokeWidth={entry.name === selectedValuation ? 2 : 0}
+                        />
+                      ))}
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
+                
+                {selectedValuation && stocksByValuation.length > 0 && (
+                  <div className="mt-4 border-t pt-4">
+                    <div className="flex items-center justify-between mb-3">
+                      <h4 className="font-semibold text-slate-700 flex items-center">
+                        <Target className="w-4 h-4 mr-2" />
+                        {selectedValuation} Stocks ({stocksByValuation.length})
+                      </h4>
+                      <button 
+                        onClick={() => setSelectedValuation(null)}
+                        className="text-xs text-slate-500 hover:text-slate-700 px-2 py-1 rounded hover:bg-slate-100"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                    <div className="max-h-64 overflow-y-auto space-y-2">
+                      {stocksByValuation.map(stock => (
+                        <div 
+                          key={stock.ticker}
+                          onClick={() => {
+                            setSelectedStock(stock);
+                            setActiveTab('signals');
+                          }}
+                          className="flex items-center justify-between p-3 bg-slate-50 rounded-lg hover:bg-slate-100 cursor-pointer transition-colors"
+                        >
+                          <div className="flex items-center space-x-3">
+                            <span className="font-bold text-slate-800">{stock.ticker}</span>
+                            <span className="text-xs text-slate-500">{stock.screening_data?.sector || 'N/A'}</span>
+                            {stock.signal === 'BUY' && (
+                              <span className="text-xs px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full">BUY</span>
+                            )}
+                          </div>
+                          <div className="flex items-center space-x-4 text-sm">
+                            <span className={`${(stock.agents?.mshgfn?.trend_data?.short_return || 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                              {(stock.agents?.mshgfn?.trend_data?.short_return || 0) >= 0 ? '+' : ''}{(stock.agents?.mshgfn?.trend_data?.short_return || 0).toFixed(1)}%
+                            </span>
+                            <span className="text-slate-400">ML: {((stock.agents?.dynamic_ml?.confidence || 0) * 100).toFixed(0)}%</span>
+                            <ChevronRight className="w-4 h-4 text-slate-400" />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </Card>
             </div>
           </>
