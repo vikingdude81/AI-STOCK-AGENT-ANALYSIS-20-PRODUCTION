@@ -627,6 +627,17 @@ const WorkflowControls = ({ onRunScan, isLoading, lastRun }) => {
             {name}
           </button>
         ))}
+        <button
+          onClick={() => onRunScan('all')}
+          disabled={isLoading}
+          className={`flex items-center px-4 py-2 rounded-lg font-medium transition-all
+            ${isLoading 
+              ? 'bg-slate-100 text-slate-400 cursor-not-allowed' 
+              : 'bg-emerald-600 text-white hover:bg-emerald-700 active:bg-emerald-800'}`}
+        >
+          <BarChart2 className="w-4 h-4 mr-2" />
+          Scan All Sectors
+        </button>
       </div>
       {lastRun && (
         <p className="text-xs text-slate-400 mt-3 flex items-center">
@@ -652,20 +663,20 @@ const App = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [latestRes, portfolioRes, signalsRes] = await Promise.all([
-        fetch('/api/latest'),
+      const [allSignalsRes, portfolioRes, signalsRes] = await Promise.all([
+        fetch('/api/all-signals'),
         fetch('/api/portfolio'),
         fetch('/api/signal-history')
       ]);
       
-      let latestData = { buy_signals: [], watchlist: [], timestamp: null };
+      let allSignalsData = { buy_signals: [], watchlist: [], timestamp: null };
       let portfolioData = { positions: [], cash: 10000, total_value: 10000, trade_history: [], performance: {} };
       let signalsData = { signals_history: [], signal_chains: {}, missed_signals: [] };
       
-      if (latestRes.ok) {
-        latestData = await latestRes.json();
-        if (latestData.error) {
-          latestData = { buy_signals: [], watchlist: [], timestamp: null };
+      if (allSignalsRes.ok) {
+        allSignalsData = await allSignalsRes.json();
+        if (allSignalsData.error) {
+          allSignalsData = { buy_signals: [], watchlist: [], timestamp: null };
         }
       }
       
@@ -677,14 +688,14 @@ const App = () => {
         signalsData = await signalsRes.json();
       }
       
-      setData(latestData);
+      setData(allSignalsData);
       setPortfolio(portfolioData);
       setSignalHistory(signalsData);
       
-      if (latestData.buy_signals?.length > 0) {
-        setSelectedStock(latestData.buy_signals[0]);
-      } else if (latestData.watchlist?.length > 0) {
-        setSelectedStock(latestData.watchlist[0]);
+      if (allSignalsData.buy_signals?.length > 0) {
+        setSelectedStock(allSignalsData.buy_signals[0]);
+      } else if (allSignalsData.watchlist?.length > 0) {
+        setSelectedStock(allSignalsData.watchlist[0]);
       }
     } catch (error) {
       console.error('Error fetching data:', error);

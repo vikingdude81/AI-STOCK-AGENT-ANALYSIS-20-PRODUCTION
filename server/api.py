@@ -147,6 +147,46 @@ def get_full_scan():
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
+@app.route('/api/all-signals', methods=['GET'])
+def get_all_signals():
+    """Aggregate all signals from all scan files (deduplicated by ticker, keeping most recent)"""
+    files = glob.glob(os.path.join(BASE_DIR, "stock_analysis_*.json"))
+    if not files:
+        return jsonify({"buy_signals": [], "watchlist": [], "timestamp": None})
+    
+    all_buy_signals = {}
+    all_watchlist = {}
+    latest_timestamp = None
+    
+    for f in sorted(files, key=os.path.getctime):
+        try:
+            with open(f, 'r') as file:
+                data = json.load(file)
+                timestamp = data.get("timestamp")
+                if timestamp:
+                    latest_timestamp = timestamp
+                
+                for signal in data.get("buy_signals", []):
+                    ticker = signal.get("ticker")
+                    if ticker:
+                        all_buy_signals[ticker] = signal
+                        if ticker in all_watchlist:
+                            del all_watchlist[ticker]
+                
+                for stock in data.get("watchlist", []):
+                    ticker = stock.get("ticker")
+                    if ticker and ticker not in all_buy_signals:
+                        all_watchlist[ticker] = stock
+        except Exception:
+            pass
+    
+    return jsonify({
+        "buy_signals": list(all_buy_signals.values()),
+        "watchlist": list(all_watchlist.values()),
+        "timestamp": latest_timestamp,
+        "total_scans": len(files)
+    })
+
 @app.route('/api/portfolio', methods=['GET'])
 def get_portfolio():
     portfolio_file = os.path.join(BASE_DIR, "finrs_portfolio.json")
@@ -328,15 +368,56 @@ def run_workflow(scan_type, workflow_id):
     except Exception as e:
         running_workflows[workflow_id] = {"status": "error", "error": str(e), "finished": datetime.now().isoformat()}
 
+def run_all_sectors(workflow_id):
+    """Run all sector scans sequentially"""
+    running_workflows[workflow_id] = {"status": "running", "started": datetime.now().isoformat()}
+    sectors = ["growth", "value", "tech", "consumer", "healthcare"]
+    
+    try:
+        for sector in sectors:
+            cmd = ["python", os.path.join(BASE_DIR, "main.py"), sector]
+            result = subprocess.run(cmd, cwd=BASE_DIR, capture_output=True, text=True, timeout=600)
+            if result.returncode != 0:
+                print(f"Warning: {sector} scan had issues: {result.stderr[:200]}")
+        
+        try:
+            tracker = get_signal_tracker()
+            tracker_stats = tracker.update_from_latest_scan()
+            print(f"Signal tracker updated: {tracker_stats}")
+        except Exception as e:
+            print(f"Signal tracker error: {e}")
+        
+        try:
+            manager = get_portfolio_manager()
+            manager.process_buy_signals()
+            manager.update_portfolio_value()
+            manager.update_performance_metrics()
+            print("Portfolio manager updated")
+        except Exception as e:
+            print(f"Portfolio manager error: {e}")
+        
+        running_workflows[workflow_id] = {
+            "status": "completed",
+            "finished": datetime.now().isoformat(),
+            "sectors_scanned": sectors
+        }
+    except Exception as e:
+        running_workflows[workflow_id] = {"status": "error", "error": str(e), "finished": datetime.now().isoformat()}
+
 @app.route('/api/run-scan', methods=['POST'])
 def run_scan():
     data = request.get_json() or {}
     scan_type = data.get("type", "growth")
     
+    workflow_id = f"{scan_type}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+    
+    if scan_type == "all":
+        thread = Thread(target=run_all_sectors, args=(workflow_id,))
+        thread.start()
+        return jsonify({"workflow_id": workflow_id, "status": "started", "type": "all", "sectors": ["growth", "value", "tech", "consumer", "healthcare"]})
+    
     if scan_type not in ["growth", "value", "tech", "consumer", "healthcare", "sp500", "nasdaq100"]:
         scan_type = "growth"
-    
-    workflow_id = f"{scan_type}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
     
     thread = Thread(target=run_workflow, args=(scan_type, workflow_id))
     thread.start()
