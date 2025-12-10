@@ -7,11 +7,48 @@ from datetime import datetime
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from threading import Thread
+import yfinance as yf
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from signal_tracker import SignalTracker
 from finrs_portfolio_manager import FinRSPortfolioManager
+
+price_cache = {}
+price_cache_time = None
+
+def get_current_prices(tickers):
+    """Fetch current prices for a list of tickers with caching (5 min)"""
+    global price_cache, price_cache_time
+    
+    if not tickers:
+        return {}
+    
+    now = datetime.now()
+    cache_valid = price_cache_time and (now - price_cache_time).seconds < 300
+    
+    missing = [t for t in tickers if t not in price_cache] if cache_valid else tickers
+    
+    if missing:
+        try:
+            data = yf.download(missing, period='1d', progress=False, threads=True)
+            if len(missing) == 1:
+                if 'Close' in data.columns and len(data) > 0:
+                    price_cache[missing[0]] = float(data['Close'].iloc[-1])
+            else:
+                for ticker in missing:
+                    try:
+                        if ticker in data.columns.get_level_values(0):
+                            close = data[ticker]['Close'].dropna()
+                            if len(close) > 0:
+                                price_cache[ticker] = float(close.iloc[-1])
+                    except:
+                        pass
+            price_cache_time = now
+        except Exception as e:
+            print(f"Price fetch error: {e}")
+    
+    return {t: price_cache.get(t) for t in tickers}
 
 app = Flask(__name__)
 CORS(app)
@@ -140,10 +177,13 @@ def get_portfolio():
     total_position_value = 0
     total_pnl = 0
     
+    tickers = list(positions.keys())
+    current_prices = get_current_prices(tickers) if tickers else {}
+    
     for ticker, pos in positions.items():
         entry_price = pos.get('entry_price', 0)
         shares = pos.get('shares', 0)
-        current_price = entry_price
+        current_price = current_prices.get(ticker) or entry_price
         
         cost_basis = shares * entry_price
         current_value = shares * current_price
