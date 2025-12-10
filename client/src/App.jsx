@@ -241,9 +241,10 @@ const AgentsInfoModal = ({ isOpen, onClose }) => {
   );
 };
 
-const AgentBreakdown = ({ agents, technicalScore, signal }) => {
+const AgentBreakdown = ({ agents, screening, technicalScore, signal }) => {
   if (!agents) return null;
   
+  const screeningData = screening || {};
   const tepperPass = agents.tepper?.pass;
   const magnetPass = agents.magnet?.pass;
   const mshgfnPass = agents.mshgfn?.pass;
@@ -347,18 +348,43 @@ const AgentBreakdown = ({ agents, technicalScore, signal }) => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="p-3 rounded-lg border bg-amber-50 border-amber-200">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center space-x-2">
+              <Filter className="w-4 h-4 text-amber-600" />
+              <span className="font-medium text-sm">1. Alchemy Screener</span>
+            </div>
+          </div>
+          <div className="space-y-1 text-xs">
+            <div className="flex justify-between">
+              <span className="text-slate-500">Market Cap:</span>
+              <span className="font-medium">${((screeningData.market_cap || 0) / 1e9).toFixed(1)}B</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">FCF Yield:</span>
+              <span className="font-medium">{((screeningData.fcf_yield || 0) * 100).toFixed(1)}%</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Rev Growth:</span>
+              <span className={`font-medium ${(screeningData.revenue_growth || 0) > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                {((screeningData.revenue_growth || 0) * 100).toFixed(0)}%
+              </span>
+            </div>
+          </div>
+        </div>
+
         <div className="p-3 rounded-lg border bg-emerald-50 border-emerald-200">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center space-x-2">
               <DollarSign className="w-4 h-4 text-emerald-600" />
-              <span className="font-medium">Tepper Valuation</span>
+              <span className="font-medium text-sm">2. Tepper Valuation</span>
             </div>
             <span className={`text-xs px-2 py-0.5 rounded ${tepperPass ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
               {tepperPass ? 'PASS' : 'FAIL'}
             </span>
           </div>
-          <div className="space-y-1 text-sm">
+          <div className="space-y-1 text-xs">
             <div className="flex justify-between">
               <span className="text-slate-500">Implied Growth:</span>
               <span className="font-medium">{agents.tepper?.implied_growth ? `${(agents.tepper.implied_growth * 100).toFixed(1)}%` : 'N/A'}</span>
@@ -369,9 +395,43 @@ const AgentBreakdown = ({ agents, technicalScore, signal }) => {
                 {agents.value_score?.metrics?.assessment || 'N/A'}
               </span>
             </div>
+          </div>
+        </div>
+
+        <div className="p-3 rounded-lg border bg-orange-50 border-orange-200">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center space-x-2">
+              <BarChart2 className="w-4 h-4 text-orange-600" />
+              <span className="font-medium text-sm">3. Coarse Grain</span>
+            </div>
+          </div>
+          <div className="space-y-1 text-xs">
             <div className="flex justify-between">
-              <span className="text-slate-500">Value Score:</span>
-              <span className="font-medium">{agents.value_score?.score || 0}/10</span>
+              <span className="text-slate-500">Sector:</span>
+              <span className="font-medium">{screeningData.sector || 'N/A'}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Industry:</span>
+              <span className="font-medium text-xs">{(screeningData.industry || 'N/A').slice(0, 20)}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-3 rounded-lg border bg-purple-50 border-purple-200">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center space-x-2">
+              <GitBranch className="w-4 h-4 text-purple-600" />
+              <span className="font-medium text-sm">4. Ricci Flow</span>
+            </div>
+          </div>
+          <div className="space-y-1 text-xs">
+            <div className="flex justify-between">
+              <span className="text-slate-500">Cluster Size:</span>
+              <span className="font-medium">{(agents.ricci?.cluster || []).length} peers</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Peers:</span>
+              <span className="font-medium">{(agents.ricci?.cluster || []).slice(0, 2).join(', ') || 'None'}</span>
             </div>
           </div>
         </div>
@@ -380,13 +440,13 @@ const AgentBreakdown = ({ agents, technicalScore, signal }) => {
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center space-x-2">
               <Network className="w-4 h-4 text-blue-600" />
-              <span className="font-medium">MaGNet Network</span>
+              <span className="font-medium text-sm">5. MaGNet</span>
             </div>
             <span className={`text-xs px-2 py-0.5 rounded ${magnetPass ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
               {magnetPass ? 'PASS' : 'FAIL'}
             </span>
           </div>
-          <div className="space-y-1 text-sm">
+          <div className="space-y-1 text-xs">
             <div className="flex justify-between">
               <span className="text-slate-500">Cluster Return:</span>
               <span className={`font-medium ${(agents.magnet?.cluster_return || 0) > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
@@ -394,12 +454,53 @@ const AgentBreakdown = ({ agents, technicalScore, signal }) => {
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Peer Group:</span>
-              <span className="font-medium">{(agents.ricci?.cluster || []).slice(0, 3).join(', ') || 'None'}</span>
+              <span className="text-slate-500">Network Effect:</span>
+              <span className="font-medium">{magnetPass ? 'Confirmed' : 'Weak'}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-3 rounded-lg border bg-rose-50 border-rose-200">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center space-x-2">
+              <Activity className="w-4 h-4 text-rose-600" />
+              <span className="font-medium text-sm">6. DeltaLag</span>
+            </div>
+          </div>
+          <div className="space-y-1 text-xs">
+            <div className="flex justify-between">
+              <span className="text-slate-500">Signal:</span>
+              <span className={`font-medium ${(agents.deltalag?.signal || 0) > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                {(agents.deltalag?.signal || 0).toFixed(4)}
+              </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Cluster Size:</span>
-              <span className="font-medium">{(agents.ricci?.cluster || []).length} stocks</span>
+              <span className="text-slate-500">Stability:</span>
+              <span className="font-medium">+{agents.deltalag?.stability_bonus || 0}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-3 rounded-lg border bg-indigo-50 border-indigo-200">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center space-x-2">
+              <LineChartIcon className="w-4 h-4 text-indigo-600" />
+              <span className="font-medium text-sm">7. MS-HGFN</span>
+            </div>
+            <span className={`text-xs px-2 py-0.5 rounded ${mshgfnPass ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
+              {mshgfnPass ? 'PASS' : 'FAIL'}
+            </span>
+          </div>
+          <div className="space-y-1 text-xs">
+            <div className="flex justify-between">
+              <span className="text-slate-500">Quality:</span>
+              <span className={`font-medium ${trendQuality === 'STRONG' ? 'text-emerald-600' : trendQuality === 'DEVELOPING' ? 'text-amber-600' : 'text-rose-600'}`}>
+                {trendQuality}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Aligned:</span>
+              <span className="font-medium">{trend.trends_aligned || 0}/3</span>
             </div>
           </div>
         </div>
@@ -408,13 +509,13 @@ const AgentBreakdown = ({ agents, technicalScore, signal }) => {
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center space-x-2">
               <Bot className="w-4 h-4 text-cyan-600" />
-              <span className="font-medium">ML Confirmation</span>
+              <span className="font-medium text-sm">8. Dynamic ML</span>
             </div>
             <span className={`text-xs px-2 py-0.5 rounded ${mlPass ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
               {mlPass ? 'PASS' : 'FAIL'}
             </span>
           </div>
-          <div className="space-y-1 text-sm">
+          <div className="space-y-1 text-xs">
             <div className="flex justify-between">
               <span className="text-slate-500">Confidence:</span>
               <span className={`font-medium ${(agents.dynamic_ml?.confidence || 0) > 0.5 ? 'text-emerald-600' : 'text-amber-600'}`}>
@@ -422,12 +523,8 @@ const AgentBreakdown = ({ agents, technicalScore, signal }) => {
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">DeltaLag Signal:</span>
-              <span className="font-medium">{(agents.deltalag?.signal || 0).toFixed(4)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Stability Bonus:</span>
-              <span className="font-medium">+{agents.deltalag?.stability_bonus || 0}</span>
+              <span className="text-slate-500">Vote:</span>
+              <span className="font-medium">{mlPass ? 'BUY' : 'HOLD'}</span>
             </div>
           </div>
         </div>
@@ -495,7 +592,7 @@ const StockDetail = ({ stock }) => {
         </div>
       </div>
       
-      <AgentBreakdown agents={agents} technicalScore={stock.technical_score} signal={stock.signal} />
+      <AgentBreakdown agents={agents} screening={screening} technicalScore={stock.technical_score} signal={stock.signal} />
     </Card>
   );
 };
