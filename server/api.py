@@ -32,18 +32,21 @@ def get_current_prices(tickers):
     if missing:
         try:
             data = yf.download(missing, period='1d', progress=False, threads=True)
-            if len(missing) == 1:
-                if 'Close' in data.columns and len(data) > 0:
-                    price_cache[missing[0]] = float(data['Close'].iloc[-1])
-            else:
-                for ticker in missing:
-                    try:
-                        if ticker in data.columns.get_level_values(0):
-                            close = data[ticker]['Close'].dropna()
-                            if len(close) > 0:
-                                price_cache[ticker] = float(close.iloc[-1])
-                    except:
-                        pass
+            if len(data) > 0:
+                if len(missing) == 1:
+                    if 'Close' in data.columns:
+                        price_cache[missing[0]] = float(data['Close'].iloc[-1])
+                else:
+                    if 'Close' in data.columns:
+                        close_data = data['Close']
+                        for ticker in missing:
+                            try:
+                                if ticker in close_data.columns:
+                                    val = close_data[ticker].dropna()
+                                    if len(val) > 0:
+                                        price_cache[ticker] = float(val.iloc[-1])
+                            except:
+                                pass
             price_cache_time = now
         except Exception as e:
             print(f"Price fetch error: {e}")
