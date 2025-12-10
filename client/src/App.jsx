@@ -241,123 +241,196 @@ const AgentsInfoModal = ({ isOpen, onClose }) => {
   );
 };
 
-const AgentBreakdown = ({ agents }) => {
+const AgentBreakdown = ({ agents, technicalScore, signal }) => {
   if (!agents) return null;
   
-  const getAgentStatus = (agentId) => {
-    switch(agentId) {
-      case 'tepper':
-        return agents.tepper?.pass ? 'PASS' : 'FAIL';
-      case 'magnet':
-        return agents.magnet?.pass ? 'PASS' : 'FAIL';
-      case 'mshgfn':
-        return agents.mshgfn?.pass ? 'PASS' : 'FAIL';
-      case 'dynamic_ml':
-        return agents.dynamic_ml?.pass ? 'PASS' : 'FAIL';
-      default:
-        return 'N/A';
+  const tepperPass = agents.tepper?.pass;
+  const magnetPass = agents.magnet?.pass;
+  const mshgfnPass = agents.mshgfn?.pass;
+  const mlPass = agents.dynamic_ml?.pass;
+  
+  const coreAgentsPassing = [tepperPass, magnetPass, mshgfnPass].filter(Boolean).length;
+  const scoreLabel = `${coreAgentsPassing}/3`;
+  
+  const trend = agents.mshgfn?.trend_data || {};
+  const trendQuality = trend.trend_quality || 'UNKNOWN';
+  
+  const getQualityColor = (quality) => {
+    switch(quality) {
+      case 'STRONG': return 'bg-emerald-100 text-emerald-700';
+      case 'DEVELOPING': return 'bg-amber-100 text-amber-700';
+      case 'WEAK': return 'bg-rose-100 text-rose-700';
+      default: return 'bg-slate-100 text-slate-600';
     }
   };
   
-  const getAgentDetails = (agentId) => {
-    switch(agentId) {
-      case 'tepper':
-        const impliedGrowth = agents.tepper?.implied_growth;
-        const assessment = agents.value_score?.metrics?.assessment || 'N/A';
-        return [
-          { label: 'Implied Growth', value: impliedGrowth ? `${(impliedGrowth * 100).toFixed(1)}%` : 'N/A' },
-          { label: 'Assessment', value: assessment }
-        ];
-      case 'ricci':
-        const cluster = agents.ricci?.cluster || [];
-        return [
-          { label: 'Cluster Size', value: cluster.length },
-          { label: 'Peers', value: cluster.slice(0, 3).join(', ') || 'None' }
-        ];
-      case 'magnet':
-        return [
-          { label: 'Cluster Return', value: `${((agents.magnet?.cluster_return || 0) * 100).toFixed(2)}%` }
-        ];
-      case 'deltalag':
-        return [
-          { label: 'Signal', value: (agents.deltalag?.signal || 0).toFixed(4) },
-          { label: 'Stability', value: agents.deltalag?.stability_bonus || 0 }
-        ];
-      case 'mshgfn':
-        const trend = agents.mshgfn?.trend_data || {};
-        return [
-          { label: 'Quality', value: trend.trend_quality || 'N/A' },
-          { label: 'Strength', value: trend.trend_strength?.toFixed(1) || 'N/A' },
-          { label: 'Aligned', value: `${trend.trends_aligned || 0}/3` }
-        ];
-      case 'dynamic_ml':
-        return [
-          { label: 'Confidence', value: `${((agents.dynamic_ml?.confidence || 0) * 100).toFixed(0)}%` }
-        ];
-      case 'value_score':
-        return [
-          { label: 'Score', value: agents.value_score?.score || 0 },
-          { label: 'Assessment', value: agents.value_score?.metrics?.assessment || 'N/A' }
-        ];
-      case 'coarse_grain':
-        return [
-          { label: 'Sector', value: agents.sector_momentum?.sector || 'N/A' },
-          { label: 'Momentum', value: `${((agents.sector_momentum?.momentum || 0) * 100).toFixed(2)}%` }
-        ];
-      default:
-        return [];
+  const getSignalColor = (sig) => {
+    switch(sig) {
+      case 'BUY': return 'bg-emerald-500 text-white';
+      case 'WATCHLIST': return 'bg-amber-500 text-white';
+      default: return 'bg-slate-400 text-white';
     }
   };
-  
-  const agentResults = [
-    { id: 'tepper', name: 'Tepper Valuation', icon: DollarSign, bgClass: 'bg-emerald-50 border-emerald-200', iconClass: 'text-emerald-600' },
-    { id: 'ricci', name: 'Ricci Flow', icon: GitBranch, bgClass: 'bg-purple-50 border-purple-200', iconClass: 'text-purple-600' },
-    { id: 'magnet', name: 'MaGNet', icon: Network, bgClass: 'bg-blue-50 border-blue-200', iconClass: 'text-blue-600' },
-    { id: 'deltalag', name: 'DeltaLag', icon: Activity, bgClass: 'bg-rose-50 border-rose-200', iconClass: 'text-rose-600' },
-    { id: 'mshgfn', name: 'MS-HGFN Timing', icon: LineChartIcon, bgClass: 'bg-indigo-50 border-indigo-200', iconClass: 'text-indigo-600' },
-    { id: 'dynamic_ml', name: 'ML Vote', icon: Bot, bgClass: 'bg-cyan-50 border-cyan-200', iconClass: 'text-cyan-600' },
-    { id: 'value_score', name: 'Value Score', icon: Target, bgClass: 'bg-orange-50 border-orange-200', iconClass: 'text-orange-600' },
-    { id: 'coarse_grain', name: 'Coarse Grain', icon: BarChart2, bgClass: 'bg-amber-50 border-amber-200', iconClass: 'text-amber-600' }
-  ];
-  
+
   return (
-    <div className="mt-4">
-      <h4 className="font-semibold text-slate-700 mb-3 flex items-center">
-        <Brain className="w-4 h-4 mr-2" />
-        Agent Analysis Breakdown
-      </h4>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-        {agentResults.map(agent => {
-          const status = getAgentStatus(agent.id);
-          const details = getAgentDetails(agent.id);
-          const Icon = agent.icon;
-          
-          return (
-            <div key={agent.id} className={`p-3 rounded-lg border ${agent.bgClass}`}>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center space-x-2">
-                  <Icon className={`w-4 h-4 ${agent.iconClass}`} />
-                  <span className="text-sm font-medium">{agent.name}</span>
-                </div>
-                {status !== 'N/A' && (
-                  <span className={`text-xs px-2 py-0.5 rounded ${
-                    status === 'PASS' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
-                  }`}>
-                    {status}
-                  </span>
-                )}
-              </div>
-              <div className="space-y-1">
-                {details.map((d, i) => (
-                  <div key={i} className="flex justify-between text-xs">
-                    <span className="text-slate-500">{d.label}:</span>
-                    <span className="font-medium text-slate-700">{d.value}</span>
-                  </div>
-                ))}
-              </div>
+    <div className="mt-4 space-y-4">
+      <div className="bg-slate-800 text-white p-4 rounded-lg">
+        <div className="flex items-center justify-between mb-3">
+          <h4 className="font-bold text-lg flex items-center">
+            <Brain className="w-5 h-5 mr-2" />
+            Agent Score: {scoreLabel}
+          </h4>
+          <div className="flex items-center space-x-2">
+            <span className={`px-3 py-1 rounded-full text-sm font-medium ${getQualityColor(trendQuality)}`}>
+              {trendQuality}
+            </span>
+            <span className={`px-3 py-1 rounded-full text-sm font-bold ${getSignalColor(signal)}`}>
+              {signal || 'ANALYZING'}
+            </span>
+          </div>
+        </div>
+        
+        <div className="grid grid-cols-3 gap-2 text-center text-sm">
+          <div className={`p-2 rounded ${tepperPass ? 'bg-emerald-600' : 'bg-slate-600'}`}>
+            <DollarSign className="w-4 h-4 mx-auto mb-1" />
+            Tepper {tepperPass ? '✓' : '✗'}
+          </div>
+          <div className={`p-2 rounded ${magnetPass ? 'bg-emerald-600' : 'bg-slate-600'}`}>
+            <Network className="w-4 h-4 mx-auto mb-1" />
+            MaGNet {magnetPass ? '✓' : '✗'}
+          </div>
+          <div className={`p-2 rounded ${mshgfnPass ? 'bg-emerald-600' : 'bg-slate-600'}`}>
+            <LineChartIcon className="w-4 h-4 mx-auto mb-1" />
+            MS-HGFN {mshgfnPass ? '✓' : '✗'}
+          </div>
+        </div>
+      </div>
+      
+      <div className="bg-indigo-50 border border-indigo-200 p-4 rounded-lg">
+        <h5 className="font-semibold text-indigo-800 mb-3 flex items-center">
+          <LineChartIcon className="w-4 h-4 mr-2" />
+          Trend Analysis (MS-HGFN)
+        </h5>
+        <div className="grid grid-cols-3 gap-3 mb-3">
+          <div className="text-center">
+            <div className={`text-2xl font-bold ${trend.short_return > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+              {trend.short_return !== undefined ? `${trend.short_return > 0 ? '+' : ''}${trend.short_return.toFixed(1)}%` : 'N/A'}
             </div>
-          );
-        })}
+            <div className="text-xs text-slate-500">Short (5d)</div>
+            <div className={`text-xs ${trend.short_trend ? 'text-emerald-600' : 'text-rose-600'}`}>
+              {trend.short_trend ? '↑ Bullish' : '↓ Bearish'}
+            </div>
+          </div>
+          <div className="text-center">
+            <div className={`text-2xl font-bold ${trend.mid_return > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+              {trend.mid_return !== undefined ? `${trend.mid_return > 0 ? '+' : ''}${trend.mid_return.toFixed(1)}%` : 'N/A'}
+            </div>
+            <div className="text-xs text-slate-500">Mid (20d)</div>
+            <div className={`text-xs ${trend.mid_trend ? 'text-emerald-600' : 'text-rose-600'}`}>
+              {trend.mid_trend ? '↑ Bullish' : '↓ Bearish'}
+            </div>
+          </div>
+          <div className="text-center">
+            <div className={`text-2xl font-bold ${trend.long_return > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+              {trend.long_return !== undefined ? `${trend.long_return > 0 ? '+' : ''}${trend.long_return.toFixed(1)}%` : 'N/A'}
+            </div>
+            <div className="text-xs text-slate-500">Long (60d)</div>
+            <div className={`text-xs ${trend.long_trend ? 'text-emerald-600' : 'text-rose-600'}`}>
+              {trend.long_trend ? '↑ Bullish' : '↓ Bearish'}
+            </div>
+          </div>
+        </div>
+        <div className="flex justify-between text-sm bg-white p-2 rounded">
+          <span>Trends Aligned: <strong>{trend.trends_aligned || 0}/3</strong></span>
+          <span>Strength: <strong>{trend.trend_strength?.toFixed(2) || 'N/A'}</strong></span>
+          <span>Accelerating: <strong className={trend.trend_accelerating ? 'text-emerald-600' : 'text-slate-500'}>{trend.trend_accelerating ? 'Yes' : 'No'}</strong></span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="p-3 rounded-lg border bg-emerald-50 border-emerald-200">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center space-x-2">
+              <DollarSign className="w-4 h-4 text-emerald-600" />
+              <span className="font-medium">Tepper Valuation</span>
+            </div>
+            <span className={`text-xs px-2 py-0.5 rounded ${tepperPass ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
+              {tepperPass ? 'PASS' : 'FAIL'}
+            </span>
+          </div>
+          <div className="space-y-1 text-sm">
+            <div className="flex justify-between">
+              <span className="text-slate-500">Implied Growth:</span>
+              <span className="font-medium">{agents.tepper?.implied_growth ? `${(agents.tepper.implied_growth * 100).toFixed(1)}%` : 'N/A'}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Assessment:</span>
+              <span className={`font-medium ${agents.value_score?.metrics?.assessment === 'UNDERVALUED' ? 'text-emerald-600' : 'text-rose-600'}`}>
+                {agents.value_score?.metrics?.assessment || 'N/A'}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Value Score:</span>
+              <span className="font-medium">{agents.value_score?.score || 0}/10</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-3 rounded-lg border bg-blue-50 border-blue-200">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center space-x-2">
+              <Network className="w-4 h-4 text-blue-600" />
+              <span className="font-medium">MaGNet Network</span>
+            </div>
+            <span className={`text-xs px-2 py-0.5 rounded ${magnetPass ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
+              {magnetPass ? 'PASS' : 'FAIL'}
+            </span>
+          </div>
+          <div className="space-y-1 text-sm">
+            <div className="flex justify-between">
+              <span className="text-slate-500">Cluster Return:</span>
+              <span className={`font-medium ${(agents.magnet?.cluster_return || 0) > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                {((agents.magnet?.cluster_return || 0) * 100).toFixed(2)}%
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Peer Group:</span>
+              <span className="font-medium">{(agents.ricci?.cluster || []).slice(0, 3).join(', ') || 'None'}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Cluster Size:</span>
+              <span className="font-medium">{(agents.ricci?.cluster || []).length} stocks</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-3 rounded-lg border bg-cyan-50 border-cyan-200">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center space-x-2">
+              <Bot className="w-4 h-4 text-cyan-600" />
+              <span className="font-medium">ML Confirmation</span>
+            </div>
+            <span className={`text-xs px-2 py-0.5 rounded ${mlPass ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
+              {mlPass ? 'PASS' : 'FAIL'}
+            </span>
+          </div>
+          <div className="space-y-1 text-sm">
+            <div className="flex justify-between">
+              <span className="text-slate-500">Confidence:</span>
+              <span className={`font-medium ${(agents.dynamic_ml?.confidence || 0) > 0.5 ? 'text-emerald-600' : 'text-amber-600'}`}>
+                {((agents.dynamic_ml?.confidence || 0) * 100).toFixed(0)}%
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">DeltaLag Signal:</span>
+              <span className="font-medium">{(agents.deltalag?.signal || 0).toFixed(4)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Stability Bonus:</span>
+              <span className="font-medium">+{agents.deltalag?.stability_bonus || 0}</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -422,7 +495,7 @@ const StockDetail = ({ stock }) => {
         </div>
       </div>
       
-      <AgentBreakdown agents={agents} />
+      <AgentBreakdown agents={agents} technicalScore={stock.technical_score} signal={stock.signal} />
     </Card>
   );
 };
