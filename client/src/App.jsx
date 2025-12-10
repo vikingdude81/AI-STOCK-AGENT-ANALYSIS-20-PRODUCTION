@@ -6,7 +6,7 @@ import {
 import { 
   TrendingUp, Activity, Shield, Zap, Search, BarChart2, Tag, Play, RefreshCw, 
   DollarSign, AlertTriangle, Clock, CheckCircle, XCircle, Info, X, Brain,
-  GitBranch, Network, Target, LineChart as LineChartIcon, Bot, Lightbulb
+  GitBranch, Network, Target, LineChart as LineChartIcon, Bot, Lightbulb, Filter
 } from 'lucide-react';
 import './index.css';
 
