@@ -2,8 +2,8 @@
   "daily_returns": [],
   "weekly_returns": [],
   "monthly_returns": [],
-  "sharpe_ratio": 0.04510062837071747,
-  "max_drawdown": 0.009769146057714699,
+  "sharpe_ratio": 4.226069752628222,
+  "max_drawdown": 0.005171152468638378,
   "win_rate": 0,
   "total_trades": 0,
   "equity_curve": [
@@ -21,7 +21,7 @@
     },
     {
       "date": "2025-12-10",
-      "equity": 1500.0
+      "equity": 1506.965032806397
     }
   ]
 }

@@ -42,5 +42,16 @@
     "reason": "Agent Score: 2/3 | Graph-Selected",
     "stop_loss": 221.16153390066964,
     "profit_target": 290.7780029296875
+  },
+  {
+    "ticker": "MU",
+    "action": "BUY",
+    "shares": 1.1887,
+    "price": 252.4199981689453,
+    "total_cost": 300.0516518234253,
+    "date": "2025-12-10T02:05:32.185740",
+    "reason": "Agent Score: 2/3 | Graph-Selected",
+    "stop_loss": 224.39034816196985,
+    "profit_target": 302.90399780273435
   }
 ]

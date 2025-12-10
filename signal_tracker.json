@@ -31,6 +31,22 @@
       "position_size": 1.0,
       "file": "stock_analysis_20251209_182055.json",
       "executed": false
+    },
+    {
+      "ticker": "MU",
+      "timestamp": "2025-12-10T02:05:28.222280",
+      "technical_score": 2,
+      "position_size": 1.0,
+      "file": "stock_analysis_20251210_020531.json",
+      "executed": false
+    },
+    {
+      "ticker": "MU",
+      "timestamp": "2025-12-10T02:05:28.222280",
+      "technical_score": 2,
+      "position_size": 1.0,
+      "file": "stock_analysis_20251210_020531.json",
+      "executed": false
     }
   ],
   "signal_chains": {
@@ -54,6 +70,18 @@
     "ZS": [
       {
         "timestamp": "2025-12-09T18:20:47.475945",
+        "score": 2,
+        "executed": false
+      }
+    ],
+    "MU": [
+      {
+        "timestamp": "2025-12-10T02:05:28.222280",
+        "score": 2,
+        "executed": false
+      },
+      {
+        "timestamp": "2025-12-10T02:05:28.222280",
         "score": 2,
         "executed": false
       }
