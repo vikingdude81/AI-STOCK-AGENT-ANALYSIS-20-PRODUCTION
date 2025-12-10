@@ -241,7 +241,39 @@ const AgentsInfoModal = ({ isOpen, onClose }) => {
   );
 };
 
+const ExpandableAgentCard = ({ title, icon: Icon, color, borderColor, pass, children, expandedContent, isExpanded, onToggle }) => (
+  <div 
+    className={`p-3 rounded-lg border ${color} ${borderColor} cursor-pointer transition-all hover:shadow-md ${isExpanded ? 'ring-2 ring-offset-1 ring-blue-400' : ''}`}
+    onClick={onToggle}
+  >
+    <div className="flex items-center justify-between mb-2">
+      <div className="flex items-center space-x-2">
+        <Icon className={`w-4 h-4 ${borderColor.replace('border-', 'text-').replace('-200', '-600')}`} />
+        <span className="font-medium text-sm">{title}</span>
+      </div>
+      <div className="flex items-center space-x-2">
+        {pass !== undefined && (
+          <span className={`text-xs px-2 py-0.5 rounded ${pass ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
+            {pass ? 'PASS' : 'FAIL'}
+          </span>
+        )}
+        <span className="text-xs text-slate-400">{isExpanded ? '▼' : '▶'}</span>
+      </div>
+    </div>
+    <div className="space-y-1 text-xs">
+      {children}
+    </div>
+    {isExpanded && expandedContent && (
+      <div className="mt-3 pt-3 border-t border-slate-200 text-xs space-y-2 bg-white/50 p-2 rounded">
+        {expandedContent}
+      </div>
+    )}
+  </div>
+);
+
 const AgentBreakdown = ({ agents, screening, technicalScore, signal }) => {
+  const [expandedAgent, setExpandedAgent] = useState(null);
+  
   if (!agents) return null;
   
   const screeningData = screening || {};
@@ -255,6 +287,10 @@ const AgentBreakdown = ({ agents, screening, technicalScore, signal }) => {
   
   const trend = agents.mshgfn?.trend_data || {};
   const trendQuality = trend.trend_quality || 'UNKNOWN';
+  
+  const toggleAgent = (agentId) => {
+    setExpandedAgent(expandedAgent === agentId ? null : agentId);
+  };
   
   const getQualityColor = (quality) => {
     switch(quality) {
@@ -307,227 +343,272 @@ const AgentBreakdown = ({ agents, screening, technicalScore, signal }) => {
         </div>
       </div>
       
-      <div className="bg-indigo-50 border border-indigo-200 p-4 rounded-lg">
-        <h5 className="font-semibold text-indigo-800 mb-3 flex items-center">
-          <LineChartIcon className="w-4 h-4 mr-2" />
-          Trend Analysis (MS-HGFN)
-        </h5>
-        <div className="grid grid-cols-3 gap-3 mb-3">
-          <div className="text-center">
-            <div className={`text-2xl font-bold ${trend.short_return > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-              {trend.short_return !== undefined ? `${trend.short_return > 0 ? '+' : ''}${trend.short_return.toFixed(1)}%` : 'N/A'}
-            </div>
-            <div className="text-xs text-slate-500">Short (5d)</div>
-            <div className={`text-xs ${trend.short_trend ? 'text-emerald-600' : 'text-rose-600'}`}>
-              {trend.short_trend ? '↑ Bullish' : '↓ Bearish'}
-            </div>
-          </div>
-          <div className="text-center">
-            <div className={`text-2xl font-bold ${trend.mid_return > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-              {trend.mid_return !== undefined ? `${trend.mid_return > 0 ? '+' : ''}${trend.mid_return.toFixed(1)}%` : 'N/A'}
-            </div>
-            <div className="text-xs text-slate-500">Mid (20d)</div>
-            <div className={`text-xs ${trend.mid_trend ? 'text-emerald-600' : 'text-rose-600'}`}>
-              {trend.mid_trend ? '↑ Bullish' : '↓ Bearish'}
-            </div>
-          </div>
-          <div className="text-center">
-            <div className={`text-2xl font-bold ${trend.long_return > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-              {trend.long_return !== undefined ? `${trend.long_return > 0 ? '+' : ''}${trend.long_return.toFixed(1)}%` : 'N/A'}
-            </div>
-            <div className="text-xs text-slate-500">Long (60d)</div>
-            <div className={`text-xs ${trend.long_trend ? 'text-emerald-600' : 'text-rose-600'}`}>
-              {trend.long_trend ? '↑ Bullish' : '↓ Bearish'}
-            </div>
-          </div>
-        </div>
-        <div className="flex justify-between text-sm bg-white p-2 rounded">
-          <span>Trends Aligned: <strong>{trend.trends_aligned || 0}/3</strong></span>
-          <span>Strength: <strong>{trend.trend_strength?.toFixed(2) || 'N/A'}</strong></span>
-          <span>Accelerating: <strong className={trend.trend_accelerating ? 'text-emerald-600' : 'text-slate-500'}>{trend.trend_accelerating ? 'Yes' : 'No'}</strong></span>
-        </div>
-      </div>
+      <p className="text-xs text-slate-500 text-center">Click any agent panel below for detailed analysis</p>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="p-3 rounded-lg border bg-amber-50 border-amber-200">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center space-x-2">
-              <Filter className="w-4 h-4 text-amber-600" />
-              <span className="font-medium text-sm">1. Alchemy Screener</span>
-            </div>
+        <ExpandableAgentCard
+          title="1. Alchemy Screener"
+          icon={Filter}
+          color="bg-amber-50"
+          borderColor="border-amber-200"
+          isExpanded={expandedAgent === 'alchemy'}
+          onToggle={() => toggleAgent('alchemy')}
+          expandedContent={
+            <>
+              <p className="font-semibold text-amber-800">What it does:</p>
+              <p className="text-slate-600">Filters stocks by market cap ($300M-$50B), FCF yield (&gt;3%), and revenue growth. Identifies efficient small/mid-cap growth companies.</p>
+              <div className="mt-2 p-2 bg-amber-100 rounded">
+                <p className="font-semibold">Analysis:</p>
+                <p>Market Cap ${((screeningData.market_cap || 0) / 1e9).toFixed(2)}B is {(screeningData.market_cap || 0) >= 300e6 && (screeningData.market_cap || 0) <= 50e9 ? 'within' : 'outside'} target range.</p>
+                <p>FCF Yield {((screeningData.fcf_yield || 0) * 100).toFixed(1)}% is {(screeningData.fcf_yield || 0) > 0.03 ? 'good' : 'low'}.</p>
+                <p>Revenue Growth {((screeningData.revenue_growth || 0) * 100).toFixed(0)}% indicates {(screeningData.revenue_growth || 0) > 0.15 ? 'strong' : (screeningData.revenue_growth || 0) > 0 ? 'moderate' : 'declining'} growth.</p>
+              </div>
+            </>
+          }
+        >
+          <div className="flex justify-between">
+            <span className="text-slate-500">Market Cap:</span>
+            <span className="font-medium">${((screeningData.market_cap || 0) / 1e9).toFixed(1)}B</span>
           </div>
-          <div className="space-y-1 text-xs">
-            <div className="flex justify-between">
-              <span className="text-slate-500">Market Cap:</span>
-              <span className="font-medium">${((screeningData.market_cap || 0) / 1e9).toFixed(1)}B</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">FCF Yield:</span>
-              <span className="font-medium">{((screeningData.fcf_yield || 0) * 100).toFixed(1)}%</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Rev Growth:</span>
-              <span className={`font-medium ${(screeningData.revenue_growth || 0) > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                {((screeningData.revenue_growth || 0) * 100).toFixed(0)}%
-              </span>
-            </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500">FCF Yield:</span>
+            <span className="font-medium">{((screeningData.fcf_yield || 0) * 100).toFixed(1)}%</span>
           </div>
-        </div>
-
-        <div className="p-3 rounded-lg border bg-emerald-50 border-emerald-200">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center space-x-2">
-              <DollarSign className="w-4 h-4 text-emerald-600" />
-              <span className="font-medium text-sm">2. Tepper Valuation</span>
-            </div>
-            <span className={`text-xs px-2 py-0.5 rounded ${tepperPass ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
-              {tepperPass ? 'PASS' : 'FAIL'}
+          <div className="flex justify-between">
+            <span className="text-slate-500">Rev Growth:</span>
+            <span className={`font-medium ${(screeningData.revenue_growth || 0) > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+              {((screeningData.revenue_growth || 0) * 100).toFixed(0)}%
             </span>
           </div>
-          <div className="space-y-1 text-xs">
-            <div className="flex justify-between">
-              <span className="text-slate-500">Implied Growth:</span>
-              <span className="font-medium">{agents.tepper?.implied_growth ? `${(agents.tepper.implied_growth * 100).toFixed(1)}%` : 'N/A'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Assessment:</span>
-              <span className={`font-medium ${agents.value_score?.metrics?.assessment === 'UNDERVALUED' ? 'text-emerald-600' : 'text-rose-600'}`}>
-                {agents.value_score?.metrics?.assessment || 'N/A'}
-              </span>
-            </div>
-          </div>
-        </div>
+        </ExpandableAgentCard>
 
-        <div className="p-3 rounded-lg border bg-orange-50 border-orange-200">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center space-x-2">
-              <BarChart2 className="w-4 h-4 text-orange-600" />
-              <span className="font-medium text-sm">3. Coarse Grain</span>
-            </div>
+        <ExpandableAgentCard
+          title="2. Tepper Valuation"
+          icon={DollarSign}
+          color="bg-emerald-50"
+          borderColor="border-emerald-200"
+          pass={tepperPass}
+          isExpanded={expandedAgent === 'tepper'}
+          onToggle={() => toggleAgent('tepper')}
+          expandedContent={
+            <>
+              <p className="font-semibold text-emerald-800">What it does:</p>
+              <p className="text-slate-600">Runs reverse DCF to find the implied growth rate priced into the stock. If implied growth exceeds expected growth, stock may be overvalued.</p>
+              <div className="mt-2 p-2 bg-emerald-100 rounded">
+                <p className="font-semibold">Analysis:</p>
+                <p>Implied Growth: {agents.tepper?.implied_growth ? `${(agents.tepper.implied_growth * 100).toFixed(1)}%` : 'N/A'}</p>
+                <p>Current Price: ${agents.tepper?.current_price?.toFixed(2) || 'N/A'}</p>
+                <p>Assessment: {agents.value_score?.metrics?.assessment || 'N/A'}</p>
+                <p className="mt-1 text-slate-700">{tepperPass ? 'Stock appears reasonably or under-valued based on DCF analysis.' : 'Stock may be overvalued - implied growth exceeds sustainable levels.'}</p>
+              </div>
+            </>
+          }
+        >
+          <div className="flex justify-between">
+            <span className="text-slate-500">Implied Growth:</span>
+            <span className="font-medium">{agents.tepper?.implied_growth ? `${(agents.tepper.implied_growth * 100).toFixed(1)}%` : 'N/A'}</span>
           </div>
-          <div className="space-y-1 text-xs">
-            <div className="flex justify-between">
-              <span className="text-slate-500">Sector:</span>
-              <span className="font-medium">{screeningData.sector || 'N/A'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Industry:</span>
-              <span className="font-medium text-xs">{(screeningData.industry || 'N/A').slice(0, 20)}</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="p-3 rounded-lg border bg-purple-50 border-purple-200">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center space-x-2">
-              <GitBranch className="w-4 h-4 text-purple-600" />
-              <span className="font-medium text-sm">4. Ricci Flow</span>
-            </div>
-          </div>
-          <div className="space-y-1 text-xs">
-            <div className="flex justify-between">
-              <span className="text-slate-500">Cluster Size:</span>
-              <span className="font-medium">{(agents.ricci?.cluster || []).length} peers</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Peers:</span>
-              <span className="font-medium">{(agents.ricci?.cluster || []).slice(0, 2).join(', ') || 'None'}</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="p-3 rounded-lg border bg-blue-50 border-blue-200">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center space-x-2">
-              <Network className="w-4 h-4 text-blue-600" />
-              <span className="font-medium text-sm">5. MaGNet</span>
-            </div>
-            <span className={`text-xs px-2 py-0.5 rounded ${magnetPass ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
-              {magnetPass ? 'PASS' : 'FAIL'}
+          <div className="flex justify-between">
+            <span className="text-slate-500">Assessment:</span>
+            <span className={`font-medium ${agents.value_score?.metrics?.assessment === 'UNDERVALUED' ? 'text-emerald-600' : 'text-rose-600'}`}>
+              {agents.value_score?.metrics?.assessment || 'N/A'}
             </span>
           </div>
-          <div className="space-y-1 text-xs">
-            <div className="flex justify-between">
-              <span className="text-slate-500">Cluster Return:</span>
-              <span className={`font-medium ${(agents.magnet?.cluster_return || 0) > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                {((agents.magnet?.cluster_return || 0) * 100).toFixed(2)}%
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Network Effect:</span>
-              <span className="font-medium">{magnetPass ? 'Confirmed' : 'Weak'}</span>
-            </div>
-          </div>
-        </div>
+        </ExpandableAgentCard>
 
-        <div className="p-3 rounded-lg border bg-rose-50 border-rose-200">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center space-x-2">
-              <Activity className="w-4 h-4 text-rose-600" />
-              <span className="font-medium text-sm">6. DeltaLag</span>
-            </div>
+        <ExpandableAgentCard
+          title="3. Coarse Grain"
+          icon={BarChart2}
+          color="bg-orange-50"
+          borderColor="border-orange-200"
+          isExpanded={expandedAgent === 'coarse'}
+          onToggle={() => toggleAgent('coarse')}
+          expandedContent={
+            <>
+              <p className="font-semibold text-orange-800">What it does:</p>
+              <p className="text-slate-600">Sector-level correlation analysis based on arXiv:2511.05463. Groups stocks by sector behavior patterns.</p>
+              <div className="mt-2 p-2 bg-orange-100 rounded">
+                <p className="font-semibold">Analysis:</p>
+                <p>Sector: {screeningData.sector || 'Unknown'}</p>
+                <p>Industry: {screeningData.industry || 'Unknown'}</p>
+                <p className="mt-1 text-slate-700">This stock belongs to the {screeningData.sector || 'Unknown'} sector which helps identify peer correlations and sector-wide momentum.</p>
+              </div>
+            </>
+          }
+        >
+          <div className="flex justify-between">
+            <span className="text-slate-500">Sector:</span>
+            <span className="font-medium">{screeningData.sector || 'N/A'}</span>
           </div>
-          <div className="space-y-1 text-xs">
-            <div className="flex justify-between">
-              <span className="text-slate-500">Signal:</span>
-              <span className={`font-medium ${(agents.deltalag?.signal || 0) > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                {(agents.deltalag?.signal || 0).toFixed(4)}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Stability:</span>
-              <span className="font-medium">+{agents.deltalag?.stability_bonus || 0}</span>
-            </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500">Industry:</span>
+            <span className="font-medium text-xs">{(screeningData.industry || 'N/A').slice(0, 20)}</span>
           </div>
-        </div>
+        </ExpandableAgentCard>
 
-        <div className="p-3 rounded-lg border bg-indigo-50 border-indigo-200">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center space-x-2">
-              <LineChartIcon className="w-4 h-4 text-indigo-600" />
-              <span className="font-medium text-sm">7. MS-HGFN</span>
-            </div>
-            <span className={`text-xs px-2 py-0.5 rounded ${mshgfnPass ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
-              {mshgfnPass ? 'PASS' : 'FAIL'}
+        <ExpandableAgentCard
+          title="4. Ricci Flow"
+          icon={GitBranch}
+          color="bg-purple-50"
+          borderColor="border-purple-200"
+          isExpanded={expandedAgent === 'ricci'}
+          onToggle={() => toggleAgent('ricci')}
+          expandedContent={
+            <>
+              <p className="font-semibold text-purple-800">What it does:</p>
+              <p className="text-slate-600">Uses geometric curvature (Ricci flow) on correlation graphs to detect natural peer groups beyond sector classification.</p>
+              <div className="mt-2 p-2 bg-purple-100 rounded">
+                <p className="font-semibold">Detected Peers:</p>
+                <p>{(agents.ricci?.cluster || []).length > 0 ? (agents.ricci?.cluster || []).join(', ') : 'No strong peer cluster detected'}</p>
+                <p className="mt-1 text-slate-700">Found {(agents.ricci?.cluster || []).length} stocks with similar price behavior patterns. These peers are used by MaGNet for network confirmation.</p>
+              </div>
+            </>
+          }
+        >
+          <div className="flex justify-between">
+            <span className="text-slate-500">Cluster Size:</span>
+            <span className="font-medium">{(agents.ricci?.cluster || []).length} peers</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500">Peers:</span>
+            <span className="font-medium">{(agents.ricci?.cluster || []).slice(0, 2).join(', ') || 'None'}</span>
+          </div>
+        </ExpandableAgentCard>
+
+        <ExpandableAgentCard
+          title="5. MaGNet"
+          icon={Network}
+          color="bg-blue-50"
+          borderColor="border-blue-200"
+          pass={magnetPass}
+          isExpanded={expandedAgent === 'magnet'}
+          onToggle={() => toggleAgent('magnet')}
+          expandedContent={
+            <>
+              <p className="font-semibold text-blue-800">What it does:</p>
+              <p className="text-slate-600">Validates momentum using network effects. If peer cluster shows positive returns, confirms the signal strength.</p>
+              <div className="mt-2 p-2 bg-blue-100 rounded">
+                <p className="font-semibold">Analysis:</p>
+                <p>Cluster Return: {((agents.magnet?.cluster_return || 0) * 100).toFixed(2)}%</p>
+                <p className="mt-1 text-slate-700">{magnetPass ? 'Peer group is showing positive momentum, confirming network effect.' : 'Peer group momentum is weak or negative - signal lacks network confirmation.'}</p>
+              </div>
+            </>
+          }
+        >
+          <div className="flex justify-between">
+            <span className="text-slate-500">Cluster Return:</span>
+            <span className={`font-medium ${(agents.magnet?.cluster_return || 0) > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+              {((agents.magnet?.cluster_return || 0) * 100).toFixed(2)}%
             </span>
           </div>
-          <div className="space-y-1 text-xs">
-            <div className="flex justify-between">
-              <span className="text-slate-500">Quality:</span>
-              <span className={`font-medium ${trendQuality === 'STRONG' ? 'text-emerald-600' : trendQuality === 'DEVELOPING' ? 'text-amber-600' : 'text-rose-600'}`}>
-                {trendQuality}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Aligned:</span>
-              <span className="font-medium">{trend.trends_aligned || 0}/3</span>
-            </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500">Network Effect:</span>
+            <span className="font-medium">{magnetPass ? 'Confirmed' : 'Weak'}</span>
           </div>
-        </div>
+        </ExpandableAgentCard>
 
-        <div className="p-3 rounded-lg border bg-cyan-50 border-cyan-200">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center space-x-2">
-              <Bot className="w-4 h-4 text-cyan-600" />
-              <span className="font-medium text-sm">8. Dynamic ML</span>
-            </div>
-            <span className={`text-xs px-2 py-0.5 rounded ${mlPass ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
-              {mlPass ? 'PASS' : 'FAIL'}
+        <ExpandableAgentCard
+          title="6. DeltaLag"
+          icon={Activity}
+          color="bg-rose-50"
+          borderColor="border-rose-200"
+          isExpanded={expandedAgent === 'deltalag'}
+          onToggle={() => toggleAgent('deltalag')}
+          expandedContent={
+            <>
+              <p className="font-semibold text-rose-800">What it does:</p>
+              <p className="text-slate-600">Detects lead-lag relationships between stocks. Identifies if this stock tends to lead or follow market movements.</p>
+              <div className="mt-2 p-2 bg-rose-100 rounded">
+                <p className="font-semibold">Analysis:</p>
+                <p>Lead-Lag Signal: {(agents.deltalag?.signal || 0).toFixed(4)}</p>
+                <p>Stability Bonus: +{agents.deltalag?.stability_bonus || 0}</p>
+                <p className="mt-1 text-slate-700">{(agents.deltalag?.signal || 0) > 0 ? 'Positive signal indicates this stock may be leading upward movement.' : 'Neutral or lagging signal detected.'}</p>
+              </div>
+            </>
+          }
+        >
+          <div className="flex justify-between">
+            <span className="text-slate-500">Signal:</span>
+            <span className={`font-medium ${(agents.deltalag?.signal || 0) > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+              {(agents.deltalag?.signal || 0).toFixed(4)}
             </span>
           </div>
-          <div className="space-y-1 text-xs">
-            <div className="flex justify-between">
-              <span className="text-slate-500">Confidence:</span>
-              <span className={`font-medium ${(agents.dynamic_ml?.confidence || 0) > 0.5 ? 'text-emerald-600' : 'text-amber-600'}`}>
-                {((agents.dynamic_ml?.confidence || 0) * 100).toFixed(0)}%
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Vote:</span>
-              <span className="font-medium">{mlPass ? 'BUY' : 'HOLD'}</span>
-            </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500">Stability:</span>
+            <span className="font-medium">+{agents.deltalag?.stability_bonus || 0}</span>
           </div>
-        </div>
+        </ExpandableAgentCard>
+
+        <ExpandableAgentCard
+          title="7. MS-HGFN"
+          icon={LineChartIcon}
+          color="bg-indigo-50"
+          borderColor="border-indigo-200"
+          pass={mshgfnPass}
+          isExpanded={expandedAgent === 'mshgfn'}
+          onToggle={() => toggleAgent('mshgfn')}
+          expandedContent={
+            <>
+              <p className="font-semibold text-indigo-800">What it does:</p>
+              <p className="text-slate-600">Multi-scale trend alignment. Checks if short (5d), mid (20d), and long (60d) term trends are aligned.</p>
+              <div className="mt-2 p-2 bg-indigo-100 rounded">
+                <p className="font-semibold">Analysis:</p>
+                <p>Short-term (5d): {trend.short_return?.toFixed(1) || 0}% - {trend.short_trend ? 'Bullish' : 'Bearish'}</p>
+                <p>Mid-term (20d): {trend.mid_return?.toFixed(1) || 0}% - {trend.mid_trend ? 'Bullish' : 'Bearish'}</p>
+                <p>Long-term (60d): {trend.long_return?.toFixed(1) || 0}% - {trend.long_trend ? 'Bullish' : 'Bearish'}</p>
+                <p>Trend Strength: {trend.trend_strength?.toFixed(2) || 'N/A'}</p>
+                <p className="mt-1 text-slate-700">{mshgfnPass ? 'Multiple timeframes are aligned - strong trend confirmation.' : 'Trend alignment is weak - mixed signals across timeframes.'}</p>
+              </div>
+            </>
+          }
+        >
+          <div className="flex justify-between">
+            <span className="text-slate-500">Quality:</span>
+            <span className={`font-medium ${trendQuality === 'STRONG' ? 'text-emerald-600' : trendQuality === 'DEVELOPING' ? 'text-amber-600' : 'text-rose-600'}`}>
+              {trendQuality}
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500">Aligned:</span>
+            <span className="font-medium">{trend.trends_aligned || 0}/3</span>
+          </div>
+        </ExpandableAgentCard>
+
+        <ExpandableAgentCard
+          title="8. Dynamic ML"
+          icon={Bot}
+          color="bg-cyan-50"
+          borderColor="border-cyan-200"
+          pass={mlPass}
+          isExpanded={expandedAgent === 'ml'}
+          onToggle={() => toggleAgent('ml')}
+          expandedContent={
+            <>
+              <p className="font-semibold text-cyan-800">What it does:</p>
+              <p className="text-slate-600">Machine learning ensemble that combines all agent outputs to produce a final confidence score and vote.</p>
+              <div className="mt-2 p-2 bg-cyan-100 rounded">
+                <p className="font-semibold">Analysis:</p>
+                <p>ML Confidence: {((agents.dynamic_ml?.confidence || 0) * 100).toFixed(0)}%</p>
+                <p>Final Vote: {mlPass ? 'BUY' : 'HOLD'}</p>
+                <p className="mt-1 text-slate-700">{mlPass ? 'High confidence signal - ML model agrees with other agents.' : 'Low confidence - ML model sees mixed or weak signals.'}</p>
+                {agents.dynamic_ml?.features && (
+                  <p className="mt-1 text-xs">Features used: momentum, volatility, valuation metrics, peer correlation</p>
+                )}
+              </div>
+            </>
+          }
+        >
+          <div className="flex justify-between">
+            <span className="text-slate-500">Confidence:</span>
+            <span className={`font-medium ${(agents.dynamic_ml?.confidence || 0) > 0.5 ? 'text-emerald-600' : 'text-amber-600'}`}>
+              {((agents.dynamic_ml?.confidence || 0) * 100).toFixed(0)}%
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500">Vote:</span>
+            <span className="font-medium">{mlPass ? 'BUY' : 'HOLD'}</span>
+          </div>
+        </ExpandableAgentCard>
       </div>
     </div>
   );
