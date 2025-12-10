@@ -15,6 +15,22 @@
       "position_size": 1.0,
       "file": "stock_analysis_20251204_021635.json",
       "executed": true
+    },
+    {
+      "ticker": "HOOD",
+      "timestamp": "2025-12-09T18:20:47.475945",
+      "technical_score": 2,
+      "position_size": 1.0,
+      "file": "stock_analysis_20251209_182055.json",
+      "executed": true
+    },
+    {
+      "ticker": "ZS",
+      "timestamp": "2025-12-09T18:20:47.475945",
+      "technical_score": 2,
+      "position_size": 1.0,
+      "file": "stock_analysis_20251209_182055.json",
+      "executed": false
     }
   ],
   "signal_chains": {
@@ -28,6 +44,18 @@
         "timestamp": "2025-12-04T02:16:28.741307",
         "score": 2,
         "executed": true
+      },
+      {
+        "timestamp": "2025-12-09T18:20:47.475945",
+        "score": 2,
+        "executed": true
+      }
+    ],
+    "ZS": [
+      {
+        "timestamp": "2025-12-09T18:20:47.475945",
+        "score": 2,
+        "executed": false
       }
     ]
   },

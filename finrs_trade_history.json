@@ -31,5 +31,16 @@
     "reason": "Agent Score: 2/3",
     "stop_loss": 62.68885694231306,
     "profit_target": 85.13999633789062
+  },
+  {
+    "ticker": "ZS",
+    "action": "BUY",
+    "shares": 1.7978,
+    "price": 242.31500244140625,
+    "total_cost": 435.6339113891602,
+    "date": "2025-12-09T18:20:57.312871",
+    "reason": "Agent Score: 2/3 | Graph-Selected",
+    "stop_loss": 221.16153390066964,
+    "profit_target": 290.7780029296875
   }
 ]

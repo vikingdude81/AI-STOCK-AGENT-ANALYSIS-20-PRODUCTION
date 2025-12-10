@@ -10,12 +10,30 @@ from threading import Thread
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from signal_tracker import SignalTracker
+from finrs_portfolio_manager import FinRSPortfolioManager
+
 app = Flask(__name__)
 CORS(app)
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 running_workflows = {}
+
+def get_portfolio_manager():
+    return FinRSPortfolioManager(
+        initial_cash=10000,
+        portfolio_file=os.path.join(BASE_DIR, 'finrs_portfolio.json'),
+        trade_history_file=os.path.join(BASE_DIR, 'finrs_trade_history.json'),
+        performance_file=os.path.join(BASE_DIR, 'finrs_performance.json')
+    )
+
+def get_signal_tracker():
+    return SignalTracker(
+        signals_dir=BASE_DIR,
+        portfolio_file=os.path.join(BASE_DIR, 'finrs_portfolio.json'),
+        tracker_file=os.path.join(BASE_DIR, 'signal_tracker.json')
+    )
 
 def get_latest_scan_file(pattern="stock_analysis_*.json"):
     files = glob.glob(os.path.join(BASE_DIR, pattern))
@@ -92,21 +110,141 @@ def get_full_scan():
 @app.route('/api/portfolio', methods=['GET'])
 def get_portfolio():
     portfolio_file = os.path.join(BASE_DIR, "finrs_portfolio.json")
-    if not os.path.exists(portfolio_file):
-        return jsonify({"positions": [], "cash": 100000, "total_value": 100000})
-    try:
-        with open(portfolio_file, 'r') as f:
-            return jsonify(json.load(f))
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    trade_history_file = os.path.join(BASE_DIR, "finrs_trade_history.json")
+    performance_file = os.path.join(BASE_DIR, "finrs_performance.json")
+    
+    portfolio = {"positions": {}, "cash": 10000, "total_value": 10000}
+    trade_history = []
+    performance = {"equity_curve": [], "sharpe_ratio": 0, "max_drawdown": 0, "win_rate": 0, "total_trades": 0}
+    
+    if os.path.exists(portfolio_file):
+        try:
+            with open(portfolio_file, 'r') as f:
+                portfolio = json.load(f)
+        except: pass
+    
+    if os.path.exists(trade_history_file):
+        try:
+            with open(trade_history_file, 'r') as f:
+                trade_history = json.load(f)
+        except: pass
+    
+    if os.path.exists(performance_file):
+        try:
+            with open(performance_file, 'r') as f:
+                performance = json.load(f)
+        except: pass
+    
+    positions = portfolio.get('positions', {})
+    positions_list = []
+    total_position_value = 0
+    total_pnl = 0
+    
+    for ticker, pos in positions.items():
+        entry_price = pos.get('entry_price', 0)
+        shares = pos.get('shares', 0)
+        current_price = entry_price
+        
+        cost_basis = shares * entry_price
+        current_value = shares * current_price
+        pnl = current_value - cost_basis
+        pnl_pct = ((current_price / entry_price) - 1) * 100 if entry_price > 0 else 0
+        
+        total_position_value += current_value
+        total_pnl += pnl
+        
+        positions_list.append({
+            "ticker": ticker,
+            "shares": shares,
+            "entry_price": entry_price,
+            "current_price": current_price,
+            "cost_basis": cost_basis,
+            "current_value": current_value,
+            "pnl": pnl,
+            "pnl_pct": pnl_pct,
+            "entry_date": pos.get('entry_date', ''),
+            "stop_loss": pos.get('stop_loss', 0),
+            "profit_target": pos.get('profit_target', 0),
+            "entry_reason": pos.get('entry_reason', '')
+        })
+    
+    cash = portfolio.get('cash', 10000)
+    total_value = cash + total_position_value
+    initial_cash = 10000
+    total_return = ((total_value / initial_cash) - 1) * 100 if initial_cash > 0 else 0
+    
+    return jsonify({
+        "positions": positions_list,
+        "cash": cash,
+        "total_value": total_value,
+        "total_position_value": total_position_value,
+        "total_pnl": total_pnl,
+        "total_return": total_return,
+        "trade_history": trade_history[-20:],
+        "performance": performance,
+        "last_updated": portfolio.get('last_updated', '')
+    })
 
 @app.route('/api/signal-history', methods=['GET'])
 def get_signal_history():
     tracker_file = os.path.join(BASE_DIR, "signal_tracker.json")
     if not os.path.exists(tracker_file):
-        return jsonify({"signals": []})
+        return jsonify({
+            "signals_history": [],
+            "signal_chains": {},
+            "missed_signals": [],
+            "execution_log": []
+        })
     try:
         with open(tracker_file, 'r') as f:
+            data = json.load(f)
+            return jsonify(data)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/api/apply-signals', methods=['POST'])
+def apply_signals():
+    try:
+        tracker = get_signal_tracker()
+        tracker_stats = tracker.update_from_latest_scan()
+        
+        manager = get_portfolio_manager()
+        manager.process_buy_signals()
+        manager.update_portfolio_value()
+        manager.update_performance_metrics()
+        
+        return jsonify({
+            "success": True,
+            "tracker_stats": tracker_stats,
+            "message": "Signals applied to portfolio"
+        })
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+@app.route('/api/trade-history', methods=['GET'])
+def get_trade_history():
+    trade_history_file = os.path.join(BASE_DIR, "finrs_trade_history.json")
+    if not os.path.exists(trade_history_file):
+        return jsonify([])
+    try:
+        with open(trade_history_file, 'r') as f:
+            return jsonify(json.load(f))
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/api/performance', methods=['GET'])
+def get_performance():
+    performance_file = os.path.join(BASE_DIR, "finrs_performance.json")
+    if not os.path.exists(performance_file):
+        return jsonify({
+            "equity_curve": [],
+            "sharpe_ratio": 0,
+            "max_drawdown": 0,
+            "win_rate": 0,
+            "total_trades": 0
+        })
+    try:
+        with open(performance_file, 'r') as f:
             return jsonify(json.load(f))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -117,6 +255,24 @@ def run_workflow(scan_type, workflow_id):
     try:
         cmd = ["python", os.path.join(BASE_DIR, "main.py"), scan_type]
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=300, cwd=BASE_DIR)
+        
+        if result.returncode == 0:
+            try:
+                tracker = get_signal_tracker()
+                tracker_stats = tracker.update_from_latest_scan()
+                print(f"Signal tracker updated: {tracker_stats}")
+            except Exception as e:
+                print(f"Signal tracker error: {e}")
+            
+            try:
+                manager = get_portfolio_manager()
+                manager.process_buy_signals()
+                manager.update_portfolio_value()
+                manager.update_performance_metrics()
+                print("Portfolio manager updated")
+            except Exception as e:
+                print(f"Portfolio manager error: {e}")
+        
         running_workflows[workflow_id] = {
             "status": "completed",
             "finished": datetime.now().isoformat(),

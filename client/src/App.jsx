@@ -238,7 +238,7 @@ const App = () => {
   const [activeTab, setActiveTab] = useState('overview');
   const [isRunning, setIsRunning] = useState(false);
   const [portfolio, setPortfolio] = useState(null);
-  const [signalHistory, setSignalHistory] = useState([]);
+  const [signalHistory, setSignalHistory] = useState({ signals_history: [], signal_chains: {}, missed_signals: [] });
   
   const fetchData = async () => {
     setLoading(true);
@@ -250,8 +250,8 @@ const App = () => {
       ]);
       
       let latestData = { buy_signals: [], watchlist: [], timestamp: null };
-      let portfolioData = { positions: [], cash: 100000, total_value: 100000 };
-      let signalsData = { signals: [] };
+      let portfolioData = { positions: [], cash: 10000, total_value: 10000, trade_history: [], performance: {} };
+      let signalsData = { signals_history: [], signal_chains: {}, missed_signals: [] };
       
       if (latestRes.ok) {
         latestData = await latestRes.json();
@@ -270,7 +270,7 @@ const App = () => {
       
       setData(latestData);
       setPortfolio(portfolioData);
-      setSignalHistory(signalsData.signals || []);
+      setSignalHistory(signalsData);
       
       if (latestData.buy_signals?.length > 0) {
         setSelectedStock(latestData.buy_signals[0]);
@@ -280,8 +280,8 @@ const App = () => {
     } catch (error) {
       console.error('Error fetching data:', error);
       setData({ buy_signals: [], watchlist: [], timestamp: null });
-      setPortfolio({ positions: [], cash: 100000, total_value: 100000 });
-      setSignalHistory([]);
+      setPortfolio({ positions: [], cash: 10000, total_value: 10000, trade_history: [], performance: {} });
+      setSignalHistory({ signals_history: [], signal_chains: {}, missed_signals: [] });
     } finally {
       setLoading(false);
     }
@@ -538,46 +538,194 @@ const App = () => {
         
         {activeTab === 'portfolio' && (
           <>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
               <Card>
                 <Metric 
                   label="Total Value" 
-                  value={`$${((portfolio?.total_value || 0) / 1000).toFixed(1)}K`}
+                  value={`$${(portfolio?.total_value || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`}
                   icon={DollarSign}
+                  trend={portfolio?.total_return}
                 />
               </Card>
               <Card>
                 <Metric 
-                  label="Cash" 
-                  value={`$${((portfolio?.cash || 0) / 1000).toFixed(1)}K`}
+                  label="Cash Available" 
+                  value={`$${(portfolio?.cash || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`}
                   icon={Activity}
                 />
               </Card>
               <Card>
                 <Metric 
-                  label="Positions" 
+                  label="Open Positions" 
                   value={portfolio?.positions?.length || 0}
                   icon={BarChart2}
+                  subtext={`$${(portfolio?.total_position_value || 0).toLocaleString(undefined, {maximumFractionDigits: 0})} invested`}
+                />
+              </Card>
+              <Card>
+                <Metric 
+                  label="Total P&L" 
+                  value={`$${(portfolio?.total_pnl || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`}
+                  icon={TrendingUp}
+                  trend={portfolio?.total_return}
                 />
               </Card>
             </div>
             
-            <Card>
-              <h3 className="text-lg font-semibold mb-4">Signal History</h3>
-              {signalHistory.length > 0 ? (
-                <div className="space-y-2">
-                  {signalHistory.slice(0, 10).map((signal, i) => (
-                    <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded">
-                      <div className="flex items-center space-x-3">
-                        <span className="font-bold">{signal.ticker}</span>
-                        <Badge color={signal.action === 'BUY' ? 'green' : 'red'}>{signal.action}</Badge>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+              <Card>
+                <h3 className="text-lg font-semibold mb-4">Performance Metrics</h3>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="bg-slate-50 p-3 rounded">
+                    <p className="text-xs text-slate-500">Sharpe Ratio</p>
+                    <p className="font-bold text-lg">{(portfolio?.performance?.sharpe_ratio || 0).toFixed(2)}</p>
+                  </div>
+                  <div className="bg-slate-50 p-3 rounded">
+                    <p className="text-xs text-slate-500">Max Drawdown</p>
+                    <p className="font-bold text-lg text-rose-600">{((portfolio?.performance?.max_drawdown || 0) * 100).toFixed(1)}%</p>
+                  </div>
+                  <div className="bg-slate-50 p-3 rounded">
+                    <p className="text-xs text-slate-500">Win Rate</p>
+                    <p className="font-bold text-lg">{((portfolio?.performance?.win_rate || 0) * 100).toFixed(0)}%</p>
+                  </div>
+                  <div className="bg-slate-50 p-3 rounded">
+                    <p className="text-xs text-slate-500">Total Trades</p>
+                    <p className="font-bold text-lg">{portfolio?.performance?.total_trades || 0}</p>
+                  </div>
+                </div>
+                
+                {portfolio?.performance?.equity_curve?.length > 1 && (
+                  <div className="mt-4">
+                    <h4 className="text-sm font-semibold text-slate-600 mb-2">Equity Curve</h4>
+                    <ResponsiveContainer width="100%" height={150}>
+                      <LineChart data={portfolio.performance.equity_curve}>
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis dataKey="date" tick={{fontSize: 10}} />
+                        <YAxis tick={{fontSize: 10}} domain={['dataMin', 'dataMax']} />
+                        <RechartsTooltip />
+                        <Line type="monotone" dataKey="equity" stroke="#3b82f6" strokeWidth={2} dot={false} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+              </Card>
+              
+              <Card>
+                <h3 className="text-lg font-semibold mb-4">Signal Tracking</h3>
+                <div className="grid grid-cols-2 gap-4 mb-4">
+                  <div className="bg-emerald-50 p-3 rounded">
+                    <p className="text-xs text-slate-500">Tracked Signals</p>
+                    <p className="font-bold text-lg text-emerald-600">{Object.keys(signalHistory?.signal_chains || {}).length}</p>
+                  </div>
+                  <div className="bg-amber-50 p-3 rounded">
+                    <p className="text-xs text-slate-500">Missed Signals</p>
+                    <p className="font-bold text-lg text-amber-600">{(signalHistory?.missed_signals || []).length}</p>
+                  </div>
+                </div>
+                
+                <h4 className="text-sm font-semibold text-slate-600 mb-2">Recent Signal History</h4>
+                {(signalHistory?.signals_history || []).length > 0 ? (
+                  <div className="space-y-2 max-h-48 overflow-y-auto">
+                    {(signalHistory?.signals_history || []).slice(-10).reverse().map((signal, i) => (
+                      <div key={i} className="flex items-center justify-between p-2 bg-slate-50 rounded text-sm">
+                        <div className="flex items-center space-x-2">
+                          <span className="font-bold">{signal.ticker}</span>
+                          <span className="text-xs text-slate-500">Score: {signal.technical_score}/3</span>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          {signal.executed ? (
+                            <CheckCircle className="w-4 h-4 text-emerald-500" />
+                          ) : (
+                            <Clock className="w-4 h-4 text-amber-500" />
+                          )}
+                          <span className="text-xs text-slate-400">{signal.timestamp?.split('T')[0]}</span>
+                        </div>
                       </div>
-                      <span className="text-sm text-slate-500">{signal.date}</span>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-slate-400 text-center py-4 text-sm">No signal history yet. Run a scan to generate signals.</p>
+                )}
+              </Card>
+            </div>
+            
+            <Card className="mb-6">
+              <h3 className="text-lg font-semibold mb-4">Open Positions</h3>
+              {(portfolio?.positions || []).length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="border-b border-slate-200">
+                        <th className="text-left px-4 py-2 text-sm font-semibold text-slate-600">Ticker</th>
+                        <th className="text-left px-4 py-2 text-sm font-semibold text-slate-600">Shares</th>
+                        <th className="text-left px-4 py-2 text-sm font-semibold text-slate-600">Entry Price</th>
+                        <th className="text-left px-4 py-2 text-sm font-semibold text-slate-600">Current Price</th>
+                        <th className="text-left px-4 py-2 text-sm font-semibold text-slate-600">Value</th>
+                        <th className="text-left px-4 py-2 text-sm font-semibold text-slate-600">P&L</th>
+                        <th className="text-left px-4 py-2 text-sm font-semibold text-slate-600">Stop Loss</th>
+                        <th className="text-left px-4 py-2 text-sm font-semibold text-slate-600">Target</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {portfolio.positions.map((pos, i) => (
+                        <tr key={i} className="border-b border-slate-100 hover:bg-slate-50">
+                          <td className="px-4 py-3 font-bold">{pos.ticker}</td>
+                          <td className="px-4 py-3">{pos.shares?.toFixed(2)}</td>
+                          <td className="px-4 py-3">${pos.entry_price?.toFixed(2)}</td>
+                          <td className="px-4 py-3">${pos.current_price?.toFixed(2)}</td>
+                          <td className="px-4 py-3">${pos.current_value?.toFixed(2)}</td>
+                          <td className={`px-4 py-3 font-medium ${pos.pnl >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                            ${pos.pnl?.toFixed(2)} ({pos.pnl_pct?.toFixed(1)}%)
+                          </td>
+                          <td className="px-4 py-3 text-rose-500">${pos.stop_loss?.toFixed(2)}</td>
+                          <td className="px-4 py-3 text-emerald-500">${pos.profit_target?.toFixed(2)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               ) : (
-                <p className="text-slate-400 text-center py-4">No signal history available</p>
+                <p className="text-slate-400 text-center py-8">No open positions. Run a scan and signals will be automatically added to your portfolio.</p>
+              )}
+            </Card>
+            
+            <Card>
+              <h3 className="text-lg font-semibold mb-4">Trade History</h3>
+              {(portfolio?.trade_history || []).length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="border-b border-slate-200">
+                        <th className="text-left px-4 py-2 text-sm font-semibold text-slate-600">Date</th>
+                        <th className="text-left px-4 py-2 text-sm font-semibold text-slate-600">Ticker</th>
+                        <th className="text-left px-4 py-2 text-sm font-semibold text-slate-600">Action</th>
+                        <th className="text-left px-4 py-2 text-sm font-semibold text-slate-600">Shares</th>
+                        <th className="text-left px-4 py-2 text-sm font-semibold text-slate-600">Price</th>
+                        <th className="text-left px-4 py-2 text-sm font-semibold text-slate-600">P&L</th>
+                        <th className="text-left px-4 py-2 text-sm font-semibold text-slate-600">Reason</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {portfolio.trade_history.slice().reverse().map((trade, i) => (
+                        <tr key={i} className="border-b border-slate-100 hover:bg-slate-50">
+                          <td className="px-4 py-2 text-sm">{trade.date?.split('T')[0]}</td>
+                          <td className="px-4 py-2 font-bold">{trade.ticker}</td>
+                          <td className="px-4 py-2">
+                            <Badge color={trade.action === 'BUY' ? 'green' : 'red'}>{trade.action}</Badge>
+                          </td>
+                          <td className="px-4 py-2">{trade.shares?.toFixed(2)}</td>
+                          <td className="px-4 py-2">${trade.price?.toFixed(2)}</td>
+                          <td className={`px-4 py-2 font-medium ${(trade.pnl || 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                            {trade.pnl ? `$${trade.pnl.toFixed(2)}` : '-'}
+                          </td>
+                          <td className="px-4 py-2 text-xs text-slate-500 max-w-xs truncate">{trade.reason}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="text-slate-400 text-center py-4">No trade history yet</p>
               )}
             </Card>
           </>

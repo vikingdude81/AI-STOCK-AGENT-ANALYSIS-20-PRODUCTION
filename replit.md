@@ -90,12 +90,28 @@ python main.py quick AAPL TSLA
 - `GET /api/scans` - List all scans
 - `GET /api/scan/<filename>` - Get specific scan
 - `GET /api/full-market-scan` - Full market scan data
-- `GET /api/portfolio` - Portfolio data
-- `GET /api/signal-history` - Signal history
+- `GET /api/portfolio` - Portfolio data with positions, P&L, trade history, and performance
+- `GET /api/signal-history` - Signal tracking history with signal chains and missed signals
+- `GET /api/trade-history` - Complete trade history
+- `GET /api/performance` - Performance metrics (Sharpe, drawdown, win rate, equity curve)
 - `POST /api/run-scan` - Run a new scan (body: `{"type": "growth"}`)
+- `POST /api/apply-signals` - Manually apply signals to portfolio
 - `GET /api/workflow-status/<id>` - Check workflow status
 
+## Integration Flow
+1. **Scan Execution**: Dashboard triggers scan via `/api/run-scan`
+2. **Signal Generation**: main.py runs 8-agent pipeline, outputs `stock_analysis_*.json`
+3. **Signal Tracking**: SignalTracker automatically updates from latest scan
+4. **Portfolio Management**: FinRSPortfolioManager processes buy signals, executes trades
+5. **Dashboard Update**: Frontend fetches updated portfolio, signals, and performance data
+
 ## Recent Changes
+- 2025-12-10: Full Signal + Portfolio Integration
+  - Scans now automatically update signal tracker and portfolio manager
+  - Portfolio tab shows real positions with P&L, entry/exit prices, stop losses
+  - Signal tracking displays execution status, missed signals
+  - Trade history and performance metrics (Sharpe ratio, drawdown, win rate)
+  - Equity curve visualization
 - 2025-12-07: Added Web Dashboard
   - React frontend with Recharts visualizations
   - Flask API backend for serving data and running scans
