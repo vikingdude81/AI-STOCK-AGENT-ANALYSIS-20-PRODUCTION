@@ -5,7 +5,8 @@ import {
 } from 'recharts';
 import { 
   TrendingUp, Activity, Shield, Zap, Search, BarChart2, Tag, Play, RefreshCw, 
-  DollarSign, AlertTriangle, Clock, CheckCircle, XCircle
+  DollarSign, AlertTriangle, Clock, CheckCircle, XCircle, Info, X, Brain,
+  GitBranch, Network, Target, LineChart as LineChartIcon, Bot, Lightbulb
 } from 'lucide-react';
 import './index.css';
 
@@ -127,6 +128,241 @@ const StockRow = ({ stock, onClick, isSelected }) => {
   );
 };
 
+const AGENT_INFO = [
+  {
+    id: 'alchemy',
+    name: 'Alchemy Screener',
+    icon: Search,
+    color: 'bg-amber-100 text-amber-700',
+    description: 'Filters for small/mid cap stocks with high free cash flow yield and efficient growth metrics.',
+    metrics: ['FCF Yield', 'Growth Efficiency', 'Market Cap Filter']
+  },
+  {
+    id: 'tepper',
+    name: 'Tepper Valuation',
+    icon: DollarSign,
+    color: 'bg-emerald-100 text-emerald-700',
+    description: 'Uses reverse DCF analysis to calculate implied growth rate and determine if stock is undervalued.',
+    metrics: ['Implied Growth Rate', 'DCF Analysis', 'Value Assessment']
+  },
+  {
+    id: 'ricci',
+    name: 'Ricci Flow',
+    icon: GitBranch,
+    color: 'bg-purple-100 text-purple-700',
+    description: 'Detects peer groups using geometric curvature analysis from network topology research.',
+    metrics: ['Cluster Members', 'Curvature Score', 'Peer Similarity']
+  },
+  {
+    id: 'magnet',
+    name: 'MaGNet Confirmation',
+    icon: Network,
+    color: 'bg-blue-100 text-blue-700',
+    description: 'Validates stock momentum using network effect analysis and cluster return comparison.',
+    metrics: ['Cluster Return', 'Network Score', 'Pass/Fail']
+  },
+  {
+    id: 'deltalag',
+    name: 'DeltaLag Signal',
+    icon: Activity,
+    color: 'bg-rose-100 text-rose-700',
+    description: 'Detects lead-lag relationships between stocks to identify momentum leaders.',
+    metrics: ['Signal Strength', 'Stability Bonus', 'Lead Score']
+  },
+  {
+    id: 'mshgfn',
+    name: 'MS-HGFN Timing',
+    icon: LineChartIcon,
+    color: 'bg-indigo-100 text-indigo-700',
+    description: 'Multi-scale trend alignment using hierarchical graph networks for optimal timing.',
+    metrics: ['Trend Quality', 'Trend Strength', 'Alignment Score']
+  },
+  {
+    id: 'dynamic_ml',
+    name: 'Dynamic ML Vote',
+    icon: Bot,
+    color: 'bg-cyan-100 text-cyan-700',
+    description: 'Machine learning model that provides final confirmation vote with confidence score.',
+    metrics: ['Confidence %', 'Pass/Fail', 'Model Score']
+  },
+  {
+    id: 'value_score',
+    name: 'Value Assessment',
+    icon: Target,
+    color: 'bg-orange-100 text-orange-700',
+    description: 'Comprehensive valuation scoring combining multiple fundamental metrics.',
+    metrics: ['Total Score', 'Assessment', 'Value Rank']
+  }
+];
+
+const AgentsInfoModal = ({ isOpen, onClose }) => {
+  if (!isOpen) return null;
+  
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="sticky top-0 bg-white border-b px-6 py-4 flex justify-between items-center">
+          <div className="flex items-center space-x-3">
+            <Brain className="w-6 h-6 text-blue-500" />
+            <h2 className="text-xl font-bold">The 8 Analysis Agents</h2>
+          </div>
+          <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-lg">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <div className="p-6">
+          <p className="text-slate-600 mb-6">
+            This system uses 8 specialized AI agents based on 2025 academic research to analyze stocks 
+            from different perspectives. Each agent focuses on a specific aspect of stock analysis.
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {AGENT_INFO.map(agent => (
+              <div key={agent.id} className="border rounded-lg p-4 hover:shadow-md transition-shadow">
+                <div className="flex items-center space-x-3 mb-2">
+                  <div className={`p-2 rounded-lg ${agent.color}`}>
+                    <agent.icon className="w-5 h-5" />
+                  </div>
+                  <h3 className="font-bold">{agent.name}</h3>
+                </div>
+                <p className="text-sm text-slate-600 mb-3">{agent.description}</p>
+                <div className="flex flex-wrap gap-1">
+                  {agent.metrics.map(m => (
+                    <span key={m} className="px-2 py-0.5 bg-slate-100 text-slate-600 text-xs rounded">
+                      {m}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const AgentBreakdown = ({ agents }) => {
+  if (!agents) return null;
+  
+  const getAgentStatus = (agentId) => {
+    switch(agentId) {
+      case 'tepper':
+        return agents.tepper?.pass ? 'PASS' : 'FAIL';
+      case 'magnet':
+        return agents.magnet?.pass ? 'PASS' : 'FAIL';
+      case 'mshgfn':
+        return agents.mshgfn?.pass ? 'PASS' : 'FAIL';
+      case 'dynamic_ml':
+        return agents.dynamic_ml?.pass ? 'PASS' : 'FAIL';
+      default:
+        return 'N/A';
+    }
+  };
+  
+  const getAgentDetails = (agentId) => {
+    switch(agentId) {
+      case 'tepper':
+        const impliedGrowth = agents.tepper?.implied_growth;
+        const assessment = agents.value_score?.metrics?.assessment || 'N/A';
+        return [
+          { label: 'Implied Growth', value: impliedGrowth ? `${(impliedGrowth * 100).toFixed(1)}%` : 'N/A' },
+          { label: 'Assessment', value: assessment }
+        ];
+      case 'ricci':
+        const cluster = agents.ricci?.cluster || [];
+        return [
+          { label: 'Cluster Size', value: cluster.length },
+          { label: 'Peers', value: cluster.slice(0, 3).join(', ') || 'None' }
+        ];
+      case 'magnet':
+        return [
+          { label: 'Cluster Return', value: `${((agents.magnet?.cluster_return || 0) * 100).toFixed(2)}%` }
+        ];
+      case 'deltalag':
+        return [
+          { label: 'Signal', value: (agents.deltalag?.signal || 0).toFixed(4) },
+          { label: 'Stability', value: agents.deltalag?.stability_bonus || 0 }
+        ];
+      case 'mshgfn':
+        const trend = agents.mshgfn?.trend_data || {};
+        return [
+          { label: 'Quality', value: trend.trend_quality || 'N/A' },
+          { label: 'Strength', value: trend.trend_strength?.toFixed(1) || 'N/A' },
+          { label: 'Aligned', value: `${trend.trends_aligned || 0}/3` }
+        ];
+      case 'dynamic_ml':
+        return [
+          { label: 'Confidence', value: `${((agents.dynamic_ml?.confidence || 0) * 100).toFixed(0)}%` }
+        ];
+      case 'value_score':
+        return [
+          { label: 'Score', value: agents.value_score?.score || 0 },
+          { label: 'Assessment', value: agents.value_score?.metrics?.assessment || 'N/A' }
+        ];
+      case 'coarse_grain':
+        return [
+          { label: 'Sector', value: agents.sector_momentum?.sector || 'N/A' },
+          { label: 'Momentum', value: `${((agents.sector_momentum?.momentum || 0) * 100).toFixed(2)}%` }
+        ];
+      default:
+        return [];
+    }
+  };
+  
+  const agentResults = [
+    { id: 'tepper', name: 'Tepper Valuation', icon: DollarSign, bgClass: 'bg-emerald-50 border-emerald-200', iconClass: 'text-emerald-600' },
+    { id: 'ricci', name: 'Ricci Flow', icon: GitBranch, bgClass: 'bg-purple-50 border-purple-200', iconClass: 'text-purple-600' },
+    { id: 'magnet', name: 'MaGNet', icon: Network, bgClass: 'bg-blue-50 border-blue-200', iconClass: 'text-blue-600' },
+    { id: 'deltalag', name: 'DeltaLag', icon: Activity, bgClass: 'bg-rose-50 border-rose-200', iconClass: 'text-rose-600' },
+    { id: 'mshgfn', name: 'MS-HGFN Timing', icon: LineChartIcon, bgClass: 'bg-indigo-50 border-indigo-200', iconClass: 'text-indigo-600' },
+    { id: 'dynamic_ml', name: 'ML Vote', icon: Bot, bgClass: 'bg-cyan-50 border-cyan-200', iconClass: 'text-cyan-600' },
+    { id: 'value_score', name: 'Value Score', icon: Target, bgClass: 'bg-orange-50 border-orange-200', iconClass: 'text-orange-600' },
+    { id: 'coarse_grain', name: 'Coarse Grain', icon: BarChart2, bgClass: 'bg-amber-50 border-amber-200', iconClass: 'text-amber-600' }
+  ];
+  
+  return (
+    <div className="mt-4">
+      <h4 className="font-semibold text-slate-700 mb-3 flex items-center">
+        <Brain className="w-4 h-4 mr-2" />
+        Agent Analysis Breakdown
+      </h4>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+        {agentResults.map(agent => {
+          const status = getAgentStatus(agent.id);
+          const details = getAgentDetails(agent.id);
+          const Icon = agent.icon;
+          
+          return (
+            <div key={agent.id} className={`p-3 rounded-lg border ${agent.bgClass}`}>
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center space-x-2">
+                  <Icon className={`w-4 h-4 ${agent.iconClass}`} />
+                  <span className="text-sm font-medium">{agent.name}</span>
+                </div>
+                {status !== 'N/A' && (
+                  <span className={`text-xs px-2 py-0.5 rounded ${
+                    status === 'PASS' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
+                  }`}>
+                    {status}
+                  </span>
+                )}
+              </div>
+              <div className="space-y-1">
+                {details.map((d, i) => (
+                  <div key={i} className="flex justify-between text-xs">
+                    <span className="text-slate-500">{d.label}:</span>
+                    <span className="font-medium text-slate-700">{d.value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
 const StockDetail = ({ stock }) => {
   if (!stock) return null;
   
@@ -165,7 +401,7 @@ const StockDetail = ({ stock }) => {
         </div>
       </div>
       
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-3 gap-4 mb-4">
         <div className="text-center p-3 bg-emerald-50 rounded">
           <p className="text-xs text-slate-500">Short Return</p>
           <p className={`font-bold ${(trendData.short_return || 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
@@ -185,6 +421,8 @@ const StockDetail = ({ stock }) => {
           </p>
         </div>
       </div>
+      
+      <AgentBreakdown agents={agents} />
     </Card>
   );
 };
@@ -239,6 +477,7 @@ const App = () => {
   const [isRunning, setIsRunning] = useState(false);
   const [portfolio, setPortfolio] = useState(null);
   const [signalHistory, setSignalHistory] = useState({ signals_history: [], signal_chains: {}, missed_signals: [] });
+  const [showAgentsInfo, setShowAgentsInfo] = useState(false);
   
   const fetchData = async () => {
     setLoading(true);
@@ -372,6 +611,13 @@ const App = () => {
             <p className="text-slate-500">8-Agent Quantitative Analysis System</p>
           </div>
           <div className="flex items-center space-x-3 mt-4 md:mt-0">
+            <button
+              onClick={() => setShowAgentsInfo(true)}
+              className="flex items-center px-4 py-2 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100 text-indigo-700"
+            >
+              <Brain className="w-4 h-4 mr-2" />
+              About Agents
+            </button>
             <button
               onClick={fetchData}
               className="flex items-center px-4 py-2 bg-white border border-slate-200 rounded-lg hover:bg-slate-50"
@@ -735,6 +981,8 @@ const App = () => {
           AI Stock Agent Analysis System - Academic Research-Based Multi-Agent Framework
         </footer>
       </div>
+      
+      <AgentsInfoModal isOpen={showAgentsInfo} onClose={() => setShowAgentsInfo(false)} />
     </div>
   );
 };
