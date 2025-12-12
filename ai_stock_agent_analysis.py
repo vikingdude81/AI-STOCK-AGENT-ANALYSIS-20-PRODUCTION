@@ -1495,14 +1495,39 @@ def agent_dynamic_ml_vote(ticker, cache=None, verbose=True):
         latest_vol_ratio = data['Vol_Ratio'].iloc[-1] if 'Vol_Ratio' in data.columns else 1
         latest_rsi = data['RSI'].iloc[-1] if 'RSI' in data.columns else 50
         
+        # Calculate signal contributions (how each feature affects the score)
+        # Positive values = bullish, Negative = bearish
+        signal_contributions = {}
+        for feat in feature_names:
+            val = feature_values.get(feat, 0)
+            imp = importance.get(feat, 0)
+            # Contribution = value direction * importance weight
+            # Scale to make it intuitive (multiply by 100 for percentage points)
+            if feat == 'Vol_Chg':
+                # Volume increase is generally bullish
+                contrib = val * imp * 50  # Scale appropriately
+            else:
+                # Positive returns are bullish
+                contrib = val * imp * 100
+            signal_contributions[feat] = float(contrib) if not pd.isna(contrib) else 0
+        
+        # Sum of positive signals
+        bullish_signals = sum(v for v in signal_contributions.values() if v > 0)
+        bearish_signals = sum(v for v in signal_contributions.values() if v < 0)
+        
         feature_breakdown = {
-            'importances': importance,
+            'importances': {k: float(v) for k, v in importance.items()},
             'top_feature': top_feature,
-            'feature_values': feature_values,
+            'feature_values': {k: float(v) if not pd.isna(v) else 0 for k, v in feature_values.items()},
+            'signal_contributions': signal_contributions,
+            'bullish_total': float(bullish_signals),
+            'bearish_total': float(bearish_signals),
             'momentum_5d': float(latest_mom_5d) if not pd.isna(latest_mom_5d) else 0,
             'momentum_20d': float(latest_mom_20d) if not pd.isna(latest_mom_20d) else 0,
             'volatility_ratio': float(latest_vol_ratio) if not pd.isna(latest_vol_ratio) else 1,
             'rsi': float(latest_rsi) if not pd.isna(latest_rsi) else 50,
+            'base_rate': 0.50,  # Base prediction before signals
+            'final_score': float(pred),
         }
 
         if verbose:

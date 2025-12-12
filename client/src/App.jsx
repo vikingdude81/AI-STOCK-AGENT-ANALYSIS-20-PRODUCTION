@@ -585,68 +585,105 @@ const AgentBreakdown = ({ agents, screening, technicalScore, signal }) => {
           expandedContent={
             (() => {
               const breakdown = agents.dynamic_ml?.breakdown || {};
-              const importances = breakdown.importances || {};
+              const signalContributions = breakdown.signal_contributions || {};
+              const featureValues = breakdown.feature_values || {};
               const momentum5d = breakdown.momentum_5d || 0;
               const momentum20d = breakdown.momentum_20d || 0;
               const volRatio = breakdown.volatility_ratio || 1;
               const rsi = breakdown.rsi || 50;
               const topFeature = breakdown.top_feature || 'N/A';
               const confidence = (agents.dynamic_ml?.confidence || 0) * 100;
+              const bullishTotal = breakdown.bullish_total || 0;
+              const bearishTotal = breakdown.bearish_total || 0;
               
               const featureLabels = {
-                'Lag1': 'Yesterday Return',
-                'Lag2': '2-Day Return',
-                'Lag3': '3-Day Return',
-                'Vol_Chg': 'Volume Change'
+                'Lag1': 'Yesterday',
+                'Lag2': '2 Days Ago',
+                'Lag3': '3 Days Ago',
+                'Vol_Chg': 'Volume'
               };
+              
+              const hasBreakdown = Object.keys(signalContributions).length > 0;
               
               return (
                 <>
                   <p className="font-semibold text-cyan-800">What it does:</p>
-                  <p className="text-slate-600">Random Forest ML model trained on price momentum and volume patterns to predict next-day direction.</p>
+                  <p className="text-slate-600">ML model analyzes recent price momentum and volume to predict next-day direction.</p>
                   
                   <div className="mt-2 p-2 bg-cyan-100 rounded">
-                    <p className="font-semibold mb-2">Confidence Breakdown: {confidence.toFixed(0)}%</p>
-                    
-                    <div className="space-y-1 mb-3">
-                      <p className="text-xs font-medium text-slate-700">Feature Importance (model weights):</p>
-                      {Object.entries(importances).length > 0 ? (
-                        Object.entries(importances)
-                          .sort((a, b) => b[1] - a[1])
-                          .map(([feature, importance]) => (
-                            <div key={feature} className="flex items-center space-x-2">
-                              <span className="text-xs w-24">{featureLabels[feature] || feature}:</span>
-                              <div className="flex-1 bg-slate-200 rounded-full h-2">
-                                <div 
-                                  className="bg-cyan-600 h-2 rounded-full" 
-                                  style={{ width: `${(importance * 100).toFixed(0)}%` }}
-                                />
-                              </div>
-                              <span className="text-xs font-medium w-10">{(importance * 100).toFixed(0)}%</span>
-                            </div>
-                          ))
-                      ) : (
-                        <p className="text-xs text-slate-500">Run a new scan to see feature breakdown</p>
-                      )}
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="font-semibold">Final Score: {confidence.toFixed(0)}%</p>
+                      <span className={`text-xs px-2 py-0.5 rounded ${confidence >= 55 ? 'bg-emerald-200 text-emerald-800' : 'bg-amber-200 text-amber-800'}`}>
+                        {confidence >= 55 ? 'BUY' : 'HOLD'}
+                      </span>
                     </div>
                     
+                    {hasBreakdown ? (
+                      <>
+                        <p className="text-xs font-medium text-slate-700 mb-2">Signal Breakdown (what moved the score):</p>
+                        <div className="space-y-2 mb-3">
+                          {Object.entries(signalContributions)
+                            .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+                            .map(([feature, contrib]) => {
+                              const featureVal = featureValues[feature] || 0;
+                              const isPositive = contrib >= 0;
+                              const absContrib = Math.abs(contrib);
+                              return (
+                                <div key={feature} className="bg-white rounded p-2">
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-xs font-medium">{featureLabels[feature] || feature}</span>
+                                    <span className={`text-xs font-bold ${isPositive ? 'text-emerald-600' : 'text-rose-600'}`}>
+                                      {isPositive ? '+' : ''}{contrib.toFixed(2)} pts
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center mt-1">
+                                    <span className="text-xs text-slate-500 w-16">
+                                      {feature === 'Vol_Chg' ? 'Change:' : 'Return:'}
+                                    </span>
+                                    <span className={`text-xs ${featureVal >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                                      {featureVal >= 0 ? '+' : ''}{(featureVal * 100).toFixed(2)}%
+                                    </span>
+                                    <span className="text-xs text-slate-400 ml-2">
+                                      {isPositive ? '(bullish)' : '(bearish)'}
+                                    </span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                        </div>
+                        
+                        <div className="border-t border-cyan-200 pt-2 flex justify-between text-xs">
+                          <div>
+                            <span className="text-slate-500">Bullish signals: </span>
+                            <span className="text-emerald-600 font-bold">+{bullishTotal.toFixed(2)}</span>
+                          </div>
+                          <div>
+                            <span className="text-slate-500">Bearish signals: </span>
+                            <span className="text-rose-600 font-bold">{bearishTotal.toFixed(2)}</span>
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <p className="text-xs text-slate-500 italic">Run a new scan to see detailed breakdown</p>
+                    )}
+                    
                     <div className="border-t border-cyan-200 pt-2 mt-2">
-                      <p className="text-xs font-medium text-slate-700 mb-1">Additional Metrics:</p>
+                      <p className="text-xs font-medium text-slate-700 mb-1">Context Indicators:</p>
                       <div className="grid grid-cols-2 gap-2 text-xs">
                         <div className="flex justify-between">
-                          <span className="text-slate-500">5d Momentum:</span>
+                          <span className="text-slate-500">5d Mom:</span>
                           <span className={momentum5d >= 0 ? 'text-emerald-600' : 'text-rose-600'}>
                             {momentum5d >= 0 ? '+' : ''}{(momentum5d * 100).toFixed(1)}%
                           </span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-slate-500">20d Momentum:</span>
+                          <span className="text-slate-500">20d Mom:</span>
                           <span className={momentum20d >= 0 ? 'text-emerald-600' : 'text-rose-600'}>
                             {momentum20d >= 0 ? '+' : ''}{(momentum20d * 100).toFixed(1)}%
                           </span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-slate-500">Vol Ratio:</span>
+                          <span className="text-slate-500">Volatility:</span>
                           <span className={volRatio > 1.2 ? 'text-amber-600' : 'text-slate-700'}>
                             {volRatio.toFixed(2)}x
                           </span>
@@ -654,16 +691,11 @@ const AgentBreakdown = ({ agents, screening, technicalScore, signal }) => {
                         <div className="flex justify-between">
                           <span className="text-slate-500">RSI:</span>
                           <span className={rsi > 70 ? 'text-rose-600' : rsi < 30 ? 'text-emerald-600' : 'text-slate-700'}>
-                            {rsi.toFixed(0)}
+                            {rsi.toFixed(0)} {rsi > 70 ? '(overbought)' : rsi < 30 ? '(oversold)' : ''}
                           </span>
                         </div>
                       </div>
                     </div>
-                    
-                    <p className="mt-2 text-xs text-slate-600">
-                      Top Signal: <span className="font-semibold">{featureLabels[topFeature] || topFeature}</span>
-                    </p>
-                    <p className="mt-1 text-slate-700">{mlPass ? 'High confidence - ML model predicts positive momentum.' : 'Low confidence - mixed signals in momentum features.'}</p>
                   </div>
                 </>
               );
