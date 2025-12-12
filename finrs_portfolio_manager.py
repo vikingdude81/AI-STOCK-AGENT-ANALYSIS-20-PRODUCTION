@@ -171,41 +171,6 @@ class FinRSPortfolioManager:
                     logger.warning(f"Could not retrieve close prices for {ticker}")
                     pass  # Ticker might be delisted or have bad data
 
-
-
-    def _analyze_market_cooperation(self, returns: pd.DataFrame):
-        """
-        Analyze stock cooperation vs defection patterns.
-        Identifies market leaders and followers based on return correlations.
-        """
-        try:
-            from predictive_market_model import MarketCooperationDetector
-            
-            # Get latest daily returns
-            latest_returns = returns.iloc[-1].to_dict()
-            
-            # Initialize detector with current tickers
-            detector = MarketCooperationDetector(list(returns.columns))
-            
-            # Analyze cooperation
-            coop_analysis = detector.analyze_cooperation(latest_returns)
-            
-            logger.info(f"🤝 MARKET COOPERATION ANALYSIS:")
-            logger.info(f"   Cooperation Score: {coop_analysis['cooperation_score']:.1%}")
-            logger.info(f"   Regime: {coop_analysis['regime']}")
-            logger.info(f"   Stability: {coop_analysis['stability']:.1%}")
-            
-            if coop_analysis['defectors']:
-                logger.info(f"   ⚠️  Defectors (diverging): {', '.join(coop_analysis['defectors'][:5])}")
-            
-            # Store for later use in position sizing
-            self.cooperation_data = coop_analysis
-            
-        except ImportError:
-            logger.debug("Predictive market model not available for cooperation detection")
-        except Exception as e:
-            logger.warning(f"Error in cooperation analysis: {e}")
-
             self.market_data = data
             self.close_prices_cache = close_prices
 
@@ -246,7 +211,40 @@ class FinRSPortfolioManager:
 
         except Exception as e:
             logger.error(f"Critical Data Error during prefetch: {e}", exc_info=True)
-            self.market_regime = "NEUTRAL" # Reset regime on critical error
+            self.market_regime = "NEUTRAL"
+
+    def _analyze_market_cooperation(self, returns: pd.DataFrame):
+        """
+        Analyze stock cooperation vs defection patterns.
+        Identifies market leaders and followers based on return correlations.
+        """
+        try:
+            from predictive_market_model import MarketCooperationDetector
+            
+            # Get latest daily returns
+            latest_returns = returns.iloc[-1].to_dict()
+            
+            # Initialize detector with current tickers
+            detector = MarketCooperationDetector(list(returns.columns))
+            
+            # Analyze cooperation
+            coop_analysis = detector.analyze_cooperation(latest_returns)
+            
+            logger.info(f"🤝 MARKET COOPERATION ANALYSIS:")
+            logger.info(f"   Cooperation Score: {coop_analysis['cooperation_score']:.1%}")
+            logger.info(f"   Regime: {coop_analysis['regime']}")
+            logger.info(f"   Stability: {coop_analysis['stability']:.1%}")
+            
+            if coop_analysis['defectors']:
+                logger.info(f"   ⚠️  Defectors (diverging): {', '.join(coop_analysis['defectors'][:5])}")
+            
+            # Store for later use in position sizing
+            self.cooperation_data = coop_analysis
+            
+        except ImportError:
+            logger.debug("Predictive market model not available for cooperation detection")
+        except Exception as e:
+            logger.warning(f"Error in cooperation analysis: {e}")
 
     def get_price_safe(self, ticker):
         """Retrieve latest price from cache (no API call)"""
