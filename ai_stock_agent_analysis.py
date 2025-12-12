@@ -1482,18 +1482,39 @@ def agent_dynamic_ml_vote(ticker, cache=None, verbose=True):
         latest_features = X.iloc[-1:].copy()
         pred = model.predict(latest_features)[0]
 
+        # Feature importance breakdown
+        importance = dict(zip(feature_names, model.feature_importances_))
+        top_feature = max(importance, key=importance.get)
+        
+        # Calculate individual feature contributions to the confidence score
+        feature_values = latest_features.iloc[0].to_dict()
+        
+        # Get additional context metrics
+        latest_mom_5d = data['Mom_5d'].iloc[-1] if 'Mom_5d' in data.columns else 0
+        latest_mom_20d = data['Mom_20d'].iloc[-1] if 'Mom_20d' in data.columns else 0
+        latest_vol_ratio = data['Vol_Ratio'].iloc[-1] if 'Vol_Ratio' in data.columns else 1
+        latest_rsi = data['RSI'].iloc[-1] if 'RSI' in data.columns else 50
+        
+        feature_breakdown = {
+            'importances': importance,
+            'top_feature': top_feature,
+            'feature_values': feature_values,
+            'momentum_5d': float(latest_mom_5d) if not pd.isna(latest_mom_5d) else 0,
+            'momentum_20d': float(latest_mom_20d) if not pd.isna(latest_mom_20d) else 0,
+            'volatility_ratio': float(latest_vol_ratio) if not pd.isna(latest_vol_ratio) else 1,
+            'rsi': float(latest_rsi) if not pd.isna(latest_rsi) else 50,
+        }
+
         if verbose:
             print(f" [i] ML Confidence Score: {pred:.2f}")
-            importance = dict(zip(feature_names, model.feature_importances_))
-            top_feature = max(importance, key=importance.get)
             print(f" [i] Top Signal: {top_feature} ({importance[top_feature]:.2f})")
 
-        return pred > 0.55, pred
+        return pred > 0.55, pred, feature_breakdown
 
     except Exception as e:
         if verbose:
             print(f" [!] Error: {e}")
-        return True, 0.5
+        return True, 0.5, {}
 
 # ==============================================================================
 # AGENT 9: SENTIMENT ANALYZER (OpenAI-Powered)
@@ -2190,10 +2211,13 @@ def run_avengers_pipeline(universe=None, source='growth', save_results=True, ver
         }
 
         # 8. FINAL VOTE (Dynamic Manager) - uses cached price data
-        ml_pass, ml_confidence = agent_dynamic_ml_vote(stock, cache=cache, verbose=verbose)
+        ml_result = agent_dynamic_ml_vote(stock, cache=cache, verbose=verbose)
+        ml_pass, ml_confidence = ml_result[0], ml_result[1]
+        ml_breakdown = ml_result[2] if len(ml_result) > 2 else {}
         stock_result['agents']['dynamic_ml'] = {
             'pass': ml_pass,
             'confidence': ml_confidence,
+            'breakdown': ml_breakdown,
         }
 
         # 9. AI SENTIMENT ANALYSIS (Batch result lookup)

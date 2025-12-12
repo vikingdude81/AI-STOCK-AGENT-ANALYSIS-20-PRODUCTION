@@ -583,19 +583,91 @@ const AgentBreakdown = ({ agents, screening, technicalScore, signal }) => {
           isExpanded={expandedAgent === 'ml'}
           onToggle={() => toggleAgent('ml')}
           expandedContent={
-            <>
-              <p className="font-semibold text-cyan-800">What it does:</p>
-              <p className="text-slate-600">Machine learning ensemble that combines all agent outputs to produce a final confidence score and vote.</p>
-              <div className="mt-2 p-2 bg-cyan-100 rounded">
-                <p className="font-semibold">Analysis:</p>
-                <p>ML Confidence: {((agents.dynamic_ml?.confidence || 0) * 100).toFixed(0)}%</p>
-                <p>Final Vote: {mlPass ? 'BUY' : 'HOLD'}</p>
-                <p className="mt-1 text-slate-700">{mlPass ? 'High confidence signal - ML model agrees with other agents.' : 'Low confidence - ML model sees mixed or weak signals.'}</p>
-                {agents.dynamic_ml?.features && (
-                  <p className="mt-1 text-xs">Features used: momentum, volatility, valuation metrics, peer correlation</p>
-                )}
-              </div>
-            </>
+            (() => {
+              const breakdown = agents.dynamic_ml?.breakdown || {};
+              const importances = breakdown.importances || {};
+              const momentum5d = breakdown.momentum_5d || 0;
+              const momentum20d = breakdown.momentum_20d || 0;
+              const volRatio = breakdown.volatility_ratio || 1;
+              const rsi = breakdown.rsi || 50;
+              const topFeature = breakdown.top_feature || 'N/A';
+              const confidence = (agents.dynamic_ml?.confidence || 0) * 100;
+              
+              const featureLabels = {
+                'Lag1': 'Yesterday Return',
+                'Lag2': '2-Day Return',
+                'Lag3': '3-Day Return',
+                'Vol_Chg': 'Volume Change'
+              };
+              
+              return (
+                <>
+                  <p className="font-semibold text-cyan-800">What it does:</p>
+                  <p className="text-slate-600">Random Forest ML model trained on price momentum and volume patterns to predict next-day direction.</p>
+                  
+                  <div className="mt-2 p-2 bg-cyan-100 rounded">
+                    <p className="font-semibold mb-2">Confidence Breakdown: {confidence.toFixed(0)}%</p>
+                    
+                    <div className="space-y-1 mb-3">
+                      <p className="text-xs font-medium text-slate-700">Feature Importance (model weights):</p>
+                      {Object.entries(importances).length > 0 ? (
+                        Object.entries(importances)
+                          .sort((a, b) => b[1] - a[1])
+                          .map(([feature, importance]) => (
+                            <div key={feature} className="flex items-center space-x-2">
+                              <span className="text-xs w-24">{featureLabels[feature] || feature}:</span>
+                              <div className="flex-1 bg-slate-200 rounded-full h-2">
+                                <div 
+                                  className="bg-cyan-600 h-2 rounded-full" 
+                                  style={{ width: `${(importance * 100).toFixed(0)}%` }}
+                                />
+                              </div>
+                              <span className="text-xs font-medium w-10">{(importance * 100).toFixed(0)}%</span>
+                            </div>
+                          ))
+                      ) : (
+                        <p className="text-xs text-slate-500">Run a new scan to see feature breakdown</p>
+                      )}
+                    </div>
+                    
+                    <div className="border-t border-cyan-200 pt-2 mt-2">
+                      <p className="text-xs font-medium text-slate-700 mb-1">Additional Metrics:</p>
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">5d Momentum:</span>
+                          <span className={momentum5d >= 0 ? 'text-emerald-600' : 'text-rose-600'}>
+                            {momentum5d >= 0 ? '+' : ''}{(momentum5d * 100).toFixed(1)}%
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">20d Momentum:</span>
+                          <span className={momentum20d >= 0 ? 'text-emerald-600' : 'text-rose-600'}>
+                            {momentum20d >= 0 ? '+' : ''}{(momentum20d * 100).toFixed(1)}%
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">Vol Ratio:</span>
+                          <span className={volRatio > 1.2 ? 'text-amber-600' : 'text-slate-700'}>
+                            {volRatio.toFixed(2)}x
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">RSI:</span>
+                          <span className={rsi > 70 ? 'text-rose-600' : rsi < 30 ? 'text-emerald-600' : 'text-slate-700'}>
+                            {rsi.toFixed(0)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <p className="mt-2 text-xs text-slate-600">
+                      Top Signal: <span className="font-semibold">{featureLabels[topFeature] || topFeature}</span>
+                    </p>
+                    <p className="mt-1 text-slate-700">{mlPass ? 'High confidence - ML model predicts positive momentum.' : 'Low confidence - mixed signals in momentum features.'}</p>
+                  </div>
+                </>
+              );
+            })()
           }
         >
           <div className="flex justify-between">
