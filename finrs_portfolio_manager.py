@@ -55,6 +55,7 @@ class FinRSPortfolioManager:
         self.close_prices_cache = pd.DataFrame()
         self.correlation_matrix = pd.DataFrame()
         self.market_regime = "NEUTRAL"  # BULL, BEAR, or NEUTRAL
+        self.cooperation_data = {}  # Store cooperation/defection analysis
 
         # Load or initialize state
         self.portfolio = self._load_json(self.portfolio_file, default={
@@ -170,6 +171,41 @@ class FinRSPortfolioManager:
                     logger.warning(f"Could not retrieve close prices for {ticker}")
                     pass  # Ticker might be delisted or have bad data
 
+
+
+    def _analyze_market_cooperation(self, returns: pd.DataFrame):
+        """
+        Analyze stock cooperation vs defection patterns.
+        Identifies market leaders and followers based on return correlations.
+        """
+        try:
+            from predictive_market_model import MarketCooperationDetector
+            
+            # Get latest daily returns
+            latest_returns = returns.iloc[-1].to_dict()
+            
+            # Initialize detector with current tickers
+            detector = MarketCooperationDetector(list(returns.columns))
+            
+            # Analyze cooperation
+            coop_analysis = detector.analyze_cooperation(latest_returns)
+            
+            logger.info(f"🤝 MARKET COOPERATION ANALYSIS:")
+            logger.info(f"   Cooperation Score: {coop_analysis['cooperation_score']:.1%}")
+            logger.info(f"   Regime: {coop_analysis['regime']}")
+            logger.info(f"   Stability: {coop_analysis['stability']:.1%}")
+            
+            if coop_analysis['defectors']:
+                logger.info(f"   ⚠️  Defectors (diverging): {', '.join(coop_analysis['defectors'][:5])}")
+            
+            # Store for later use in position sizing
+            self.cooperation_data = coop_analysis
+            
+        except ImportError:
+            logger.debug("Predictive market model not available for cooperation detection")
+        except Exception as e:
+            logger.warning(f"Error in cooperation analysis: {e}")
+
             self.market_data = data
             self.close_prices_cache = close_prices
 
@@ -196,6 +232,9 @@ class FinRSPortfolioManager:
                 if not returns.empty:
                     self.correlation_matrix = returns.corr()
                     logger.info(f"🔢 Correlation Matrix Built ({len(self.correlation_matrix)}x{len(self.correlation_matrix)})")
+                    
+                    # 3. Analyze Market Cooperation (Leader/Follower Dynamics)
+                    self._analyze_market_cooperation(returns)
                 else:
                     logger.warning("No returns data to compute correlation matrix.")
                     self.correlation_matrix = pd.DataFrame()
@@ -265,6 +304,25 @@ class FinRSPortfolioManager:
         except Exception as e:
             logger.error(f"Error computing market consciousness (Phi): {e}")
             return 0.0
+
+    def _assess_market_coherence(self, phi: float) -> str:
+        """
+        Classify market coherence level based on Phi metric.
+        
+        Returns:
+            "CHAOTIC": Phi < 0.2 (very low integration, dangerous)
+            "LOW": 0.2 <= Phi < 0.4 (low integration, cautious)
+            "MODERATE": 0.4 <= Phi < 0.7 (normal market)
+            "HIGH": Phi >= 0.7 (high integration, coordinated)
+        """
+        if phi < 0.2:
+            return "CHAOTIC"
+        elif phi < 0.4:
+            return "LOW"
+        elif phi < 0.7:
+            return "MODERATE"
+        else:
+            return "HIGH"
 
     # ==========================================================================
     # MARKET GRAPH CLUSTERING (From arXiv:2511.21305)
@@ -446,22 +504,49 @@ class FinRSPortfolioManager:
         else:
             logger.info(f"   ⚪ NEUTRAL: No adjustment")
 
-        # Consciousness-based Regime (Simplified Phi)
-        # This assumes signal_data is available and contains necessary historical info,
-        # or we can compute it from self.correlation_matrix.
-        # For simplicity here, we'll use the pre-computed matrix.
-        market_phi = self._compute_market_consciousness(None) # Pass None if not using signal_data directly
-        if market_phi < 0.3:
-            # Low integration = chaotic market, reduce position size
+        # Consciousness-based Risk Assessment (Enhanced)
+        market_phi = self._compute_market_consciousness(None)
+        coherence_level = self._assess_market_coherence(market_phi)
+        
+        logger.info(f"   🧠 Market Consciousness (Phi): {market_phi:.2f}")
+        logger.info(f"   📊 Coherence Level: {coherence_level}")
+        
+        if coherence_level == "CHAOTIC":
+            regime_adjustment *= 0.5
+            logger.warning(f"   ⚠️  CHAOTIC market (Phi={market_phi:.2f}) - reducing by 50%")
+        elif coherence_level == "LOW":
             regime_adjustment *= 0.7
-            logger.warning(f"   ⚠️  Low market Phi ({market_phi:.2f}) - reducing position size by 30%")
+            logger.warning(f"   ⚠️  LOW coherence (Phi={market_phi:.2f}) - reducing by 30%")
+        elif coherence_level == "HIGH":
+            # High coherence = coordinated movement, slightly boost confidence
+            regime_adjustment *= 1.1
+            logger.info(f"   ✅ HIGH coherence (Phi={market_phi:.2f}) - boosting by 10%")
 
-        # 6. Signal Strength
+        # 6. Cooperation Analysis (Leader/Follower Detection)
+        cooperation_adjustment = 1.0
+        if self.cooperation_data:
+            regime = self.cooperation_data.get('regime', 'divergent')
+            defectors = self.cooperation_data.get('defectors', [])
+            
+            logger.info(f"🤝 Cooperation Analysis:")
+            logger.info(f"   Market Regime: {regime}")
+            
+            if ticker in defectors:
+                cooperation_adjustment = 0.8
+                logger.warning(f"   ⚠️  {ticker} is DEFECTING from pack - reducing by 20%")
+            elif regime == 'coordinated':
+                cooperation_adjustment = 1.05
+                logger.info(f"   ✅ Coordinated market - slight boost (+5%)")
+            elif regime == 'chaotic':
+                cooperation_adjustment = 0.85
+                logger.warning(f"   ⚠️  Chaotic regime - reducing by 15%")
+        
+        # 7. Signal Strength
         signal_adjustment = min(signal_strength, 1.5)
         logger.info(f"🎯 Signal Strength: {signal_strength:.2f} (capped at 1.5x)")
 
-        # 7. Final Calculation
-        final_size_pct = base_size_pct * vol_adjustment * correlation_penalty * regime_adjustment * signal_adjustment
+        # 8. Final Calculation
+        final_size_pct = base_size_pct * vol_adjustment * correlation_penalty * regime_adjustment * cooperation_adjustment * signal_adjustment
         final_size_pct = min(final_size_pct, self.config['max_position_pct'])
 
         position_value = total_value * final_size_pct
@@ -474,6 +559,7 @@ class FinRSPortfolioManager:
         logger.info(f"   × Vol:    {vol_adjustment:.2f}x")
         logger.info(f"   × Corr:   {correlation_penalty:.2f}x")
         logger.info(f"   × Regime: {regime_adjustment:.2f}x")
+        logger.info(f"   × Coop:   {cooperation_adjustment:.2f}x")
         logger.info(f"   × Signal: {signal_adjustment:.2f}x")
         logger.info(f"   ────────────────────")
         logger.info(f"   = Final:  {final_size_pct:.1%}")
