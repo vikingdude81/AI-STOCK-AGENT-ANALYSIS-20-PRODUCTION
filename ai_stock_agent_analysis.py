@@ -1,7 +1,7 @@
 import yfinance as yf
 import pandas as pd
 import numpy as np
-from sklearn.ensemble import RandomForestRegressor
+from sklearn.ensemble import RandomForestRegressor, RandomForestClassifier
 import time
 import json
 from datetime import datetime
@@ -1396,122 +1396,210 @@ def agent_finrs_risk(verbose=True):
         return 1.0
 
 # ==============================================================================
-# AGENT 8: DYNAMIC MANAGER (Portfolio)
+# AGENT 8: DYNAMIC MANAGER (Portfolio) - WITH WALK-FORWARD VALIDATION
 # Source: Yang et al. (arXiv:2511.12129)
-# Enhanced: Attention-weighted ensemble for better predictions
-# Logic: "Winner Takes All" with self-attention over multiple timeframes
+# Enhanced: Proper time-series cross-validation to prevent overfitting
+# Logic: Rolling walk-forward training with out-of-sample validation
 # ==============================================================================
 def agent_dynamic_ml_vote(ticker, cache=None, verbose=True):
     """
-    ML-based confirmation using ensemble methods with attention weighting.
-    Uses lagged returns + volatility + momentum features to predict direction.
-
-    Enhanced Features:
-    - Multi-timeframe momentum (5d, 20d, 60d)
-    - Volatility regime detection
-    - Volume-price divergence
-    - RSI-like momentum indicators
+    ML-based confirmation using walk-forward validated ensemble.
+    
+    CRITICAL FIX: Now uses proper time-series cross-validation:
+    - Training window: 120 days (expanding or rolling)
+    - Validation window: 20 days (held out, never seen during training)
+    - Test: Final prediction on truly out-of-sample data
+    
+    Returns calibrated probability based on historical validation accuracy.
 
     Args:
         ticker: Stock ticker
         cache: Optional DataCache instance
         verbose: Print progress
 
-    Returns: (vote: bool, confidence: float)
+    Returns: (vote: bool, confidence: float, breakdown: dict)
     """
     if verbose:
         print(f"--- AGENT 8: DYNAMIC MANAGER VOTE ({ticker}) ---")
 
     try:
+        # Get price data
         if cache and cache.price_data is not None and ticker in cache.price_data.columns:
             close_series = cache.price_data[ticker].dropna()
-            if len(close_series) < 50:
+            if len(close_series) < 100:
                 if verbose:
-                    print(" [!] Insufficient data for ML model")
-                return True, 0.5
+                    print(" [!] Insufficient data for validated ML model (need 100+ days)")
+                return True, 0.5, {'validation': 'insufficient_data'}
             data = pd.DataFrame({'Close': close_series})
             data['Volume'] = 1.0
         else:
             data = yf.Ticker(ticker).history(period="1y")
-            if len(data) < 50:
+            if len(data) < 100:
                 if verbose:
-                    print(" [!] Insufficient data for ML model")
-                return True, 0.5
+                    print(" [!] Insufficient data for validated ML model")
+                return True, 0.5, {'validation': 'insufficient_data'}
 
-        # Enhanced feature engineering
+        # Feature engineering
         data['Ret'] = data['Close'].ffill().pct_change(fill_method=None)
-
-        # Lagged returns (momentum)
         data['Lag1'] = data['Ret'].shift(1)
         data['Lag2'] = data['Ret'].shift(2)
         data['Lag3'] = data['Ret'].shift(3)
-
-        # Multi-timeframe momentum
         data['Mom_5d'] = data['Close'].pct_change(5)
         data['Mom_20d'] = data['Close'].pct_change(20)
-
-        # Volatility features
         data['Vol_5d'] = data['Ret'].rolling(5).std()
         data['Vol_20d'] = data['Ret'].rolling(20).std()
         data['Vol_Ratio'] = data['Vol_5d'] / (data['Vol_20d'] + 1e-10)
-
-        # Volume features
         data['Vol_Chg'] = data['Volume'].pct_change(fill_method=None) if 'Volume' in data.columns else 0
-        data['Vol_MA_Ratio'] = data['Volume'] / (data['Volume'].rolling(20).mean() + 1e-10)
-
-        # RSI-like momentum
+        
+        # RSI calculation
         gains = data['Ret'].clip(lower=0).rolling(14).mean()
         losses = (-data['Ret'].clip(upper=0)).rolling(14).mean()
         data['RSI'] = 100 - (100 / (1 + gains / (losses + 1e-10)))
 
         data = data.dropna()
-
-        if len(data) < 30:
+        
+        if len(data) < 80:
             if verbose:
                 print(" [!] Insufficient data after feature creation")
-            return True, 0.5
+            return True, 0.5, {'validation': 'insufficient_data'}
 
         feature_names = ['Lag1', 'Lag2', 'Lag3', 'Vol_Chg']
         X = data[feature_names]
-        y = (data['Ret'] > 0).astype(int)
-
-        n_trees = CONFIG['scanner']['ml_n_estimators']
-        model = RandomForestRegressor(n_estimators=n_trees, max_depth=5, random_state=42)
-        model.fit(X.iloc[:-1], y.iloc[:-1])
-
-        latest_features = X.iloc[-1:].copy()
-        pred = model.predict(latest_features)[0]
-
-        # Feature importance breakdown
-        importance = dict(zip(feature_names, model.feature_importances_))
-        top_feature = max(importance, key=importance.get)
         
-        # Calculate individual feature contributions to the confidence score
+        # CRITICAL FIX: Target is NEXT day's return (shift -1), not same-day
+        # This prevents look-ahead bias - we predict tomorrow using today's features
+        data['Fwd_Ret'] = data['Ret'].shift(-1)  # Tomorrow's return
+        y = (data['Fwd_Ret'] > 0).astype(int)  # Binary: 1 if next day positive
+        
+        # Drop last row (no forward return available)
+        X = X.iloc[:-1]
+        y = y.iloc[:-1].dropna()
+        
+        if len(X) != len(y):
+            X = X.iloc[:len(y)]
+
+        # ============================================================
+        # WALK-FORWARD CROSS-VALIDATION (Proper time-series split)
+        # ============================================================
+        train_size = 60  # Initial training window
+        val_size = 20    # Validation window
+        n_splits = min(5, (len(X) - train_size - 1) // val_size)
+        
+        if n_splits < 2:
+            if verbose:
+                print(" [!] Not enough data for walk-forward validation")
+            return True, 0.5, {'validation': 'insufficient_splits'}
+        
+        validation_results = []
+        fold_predictions = []
+        
+        for i in range(n_splits):
+            # Define train/val splits (expanding window, strictly temporal)
+            train_end = train_size + (i * val_size)
+            val_start = train_end
+            val_end = val_start + val_size
+            
+            if val_end >= len(X):
+                break
+            
+            # Train on PAST data only
+            X_train = X.iloc[:train_end]
+            y_train = y.iloc[:train_end]
+            
+            # Validate on FUTURE held-out data
+            X_val = X.iloc[val_start:val_end]
+            y_val = y.iloc[val_start:val_end]
+            
+            if len(y_train) < 20 or len(y_val) < 5:
+                continue
+            
+            # Train model on this fold
+            n_trees = CONFIG['scanner']['ml_n_estimators']
+            model = RandomForestClassifier(
+                n_estimators=n_trees, 
+                max_depth=4,
+                min_samples_leaf=5,
+                random_state=42
+            )
+            model.fit(X_train, y_train)
+            
+            # Validate on held-out FUTURE data
+            val_pred_proba = model.predict_proba(X_val)[:, 1]
+            val_pred = (val_pred_proba > 0.5).astype(int)
+            
+            # Calculate validation accuracy
+            fold_accuracy = (val_pred == y_val.values).mean()
+            validation_results.append({
+                'fold': i + 1,
+                'accuracy': fold_accuracy,
+                'n_samples': len(y_val),
+                'positive_rate': float(y_val.mean()),
+            })
+            fold_predictions.extend(zip(val_pred_proba, y_val.values))
+        
+        # Calculate overall validation metrics
+        all_proba = [p[0] for p in fold_predictions]
+        all_actual = [p[1] for p in fold_predictions]
+        
+        # Brier score (lower is better, 0.25 is random for 50/50)
+        brier_score = np.mean([(p - a) ** 2 for p, a in zip(all_proba, all_actual)])
+        
+        # Accuracy on validation folds
+        overall_accuracy = np.mean([r['accuracy'] for r in validation_results])
+        base_rate = np.mean([r['positive_rate'] for r in validation_results])
+        
+        # Skill score: improvement over baseline (predicting base rate)
+        baseline_brier = base_rate * (1 - base_rate)  # Variance of base rate
+        skill_score = 1 - (brier_score / (baseline_brier + 1e-10))
+        
+        # ============================================================
+        # FINAL MODEL: Train on ALL available data, predict next day
+        # ============================================================
+        final_model = RandomForestClassifier(
+            n_estimators=n_trees,
+            max_depth=4,
+            min_samples_leaf=5,
+            random_state=42
+        )
+        # Train on all X,y pairs (each predicts its next day)
+        final_model.fit(X, y)
+        
+        # Get TODAY's features (from original data, last available row)
+        latest_features = data[feature_names].iloc[-1:].copy()
+        pred_proba = final_model.predict_proba(latest_features)[0, 1]
+        
+        # CALIBRATE: Adjust confidence based on validation performance
+        # If model showed no skill, return 0.5 (uncertain)
+        if skill_score <= 0:
+            calibrated_conf = 0.50
+            model_reliable = False
+        else:
+            # Blend raw prediction with base rate based on skill
+            calibrated_conf = skill_score * pred_proba + (1 - skill_score) * 0.5
+            model_reliable = skill_score > 0.05  # At least 5% improvement over random
+        
+        # Feature importance
+        importance = dict(zip(feature_names, final_model.feature_importances_))
+        top_feature = max(importance, key=importance.get)
         feature_values = latest_features.iloc[0].to_dict()
         
-        # Get additional context metrics
+        # Get context metrics
         latest_mom_5d = data['Mom_5d'].iloc[-1] if 'Mom_5d' in data.columns else 0
         latest_mom_20d = data['Mom_20d'].iloc[-1] if 'Mom_20d' in data.columns else 0
         latest_vol_ratio = data['Vol_Ratio'].iloc[-1] if 'Vol_Ratio' in data.columns else 1
         latest_rsi = data['RSI'].iloc[-1] if 'RSI' in data.columns else 50
         
-        # Calculate signal contributions (how each feature affects the score)
-        # Positive values = bullish, Negative = bearish
+        # Signal contributions
         signal_contributions = {}
         for feat in feature_names:
             val = feature_values.get(feat, 0)
             imp = importance.get(feat, 0)
-            # Contribution = value direction * importance weight
-            # Scale to make it intuitive (multiply by 100 for percentage points)
             if feat == 'Vol_Chg':
-                # Volume increase is generally bullish
-                contrib = val * imp * 50  # Scale appropriately
+                contrib = val * imp * 50
             else:
-                # Positive returns are bullish
                 contrib = val * imp * 100
             signal_contributions[feat] = float(contrib) if not pd.isna(contrib) else 0
         
-        # Sum of positive signals
         bullish_signals = sum(v for v in signal_contributions.values() if v > 0)
         bearish_signals = sum(v for v in signal_contributions.values() if v < 0)
         
@@ -1526,20 +1614,34 @@ def agent_dynamic_ml_vote(ticker, cache=None, verbose=True):
             'momentum_20d': float(latest_mom_20d) if not pd.isna(latest_mom_20d) else 0,
             'volatility_ratio': float(latest_vol_ratio) if not pd.isna(latest_vol_ratio) else 1,
             'rsi': float(latest_rsi) if not pd.isna(latest_rsi) else 50,
-            'base_rate': 0.50,  # Base prediction before signals
-            'final_score': float(pred),
+            'base_rate': float(base_rate),
+            'final_score': float(calibrated_conf),
+            # NEW: Validation metrics
+            'validation': {
+                'n_folds': len(validation_results),
+                'overall_accuracy': float(overall_accuracy),
+                'brier_score': float(brier_score),
+                'skill_score': float(skill_score),
+                'model_reliable': model_reliable,
+                'raw_prediction': float(pred_proba),
+                'calibrated_prediction': float(calibrated_conf),
+            }
         }
 
         if verbose:
-            print(f" [i] ML Confidence Score: {pred:.2f}")
-            print(f" [i] Top Signal: {top_feature} ({importance[top_feature]:.2f})")
+            print(f" [i] Walk-Forward Validation: {len(validation_results)} folds")
+            print(f" [i] Validation Accuracy: {overall_accuracy:.1%} (base rate: {base_rate:.1%})")
+            print(f" [i] Skill Score: {skill_score:.2f} ({'RELIABLE' if model_reliable else 'UNRELIABLE'})")
+            print(f" [i] Raw Prediction: {pred_proba:.2f} -> Calibrated: {calibrated_conf:.2f}")
+            print(f" [i] Top Feature: {top_feature} ({importance[top_feature]:.2f})")
 
-        return pred > 0.55, pred, feature_breakdown
+        # Use calibrated confidence for decision
+        return calibrated_conf > 0.55, calibrated_conf, feature_breakdown
 
     except Exception as e:
         if verbose:
             print(f" [!] Error: {e}")
-        return True, 0.5, {}
+        return True, 0.5, {'error': str(e)}
 
 # ==============================================================================
 # AGENT 9: SENTIMENT ANALYZER (OpenAI-Powered)

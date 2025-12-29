@@ -106,6 +106,16 @@ python main.py quick AAPL TSLA
 5. **Dashboard Update**: Frontend fetches updated portfolio, signals, and performance data
 
 ## Recent Changes
+- 2025-12-29: Statistical Validity Improvements
+  - Dynamic ML agent now uses walk-forward cross-validation (5 folds)
+  - Targets are forward returns (next-day) to prevent look-ahead bias
+  - Skill score shows whether model beats random baseline
+  - Calibrated confidence based on out-of-sample validation
+  - Dashboard shows validation metrics (accuracy, skill score, reliability)
+  - Backtest rewritten with point-in-time data handling
+  - Open prices used for realistic trade execution
+  - Bootstrap confidence intervals for Sharpe ratio
+  - Agent validation framework with statistical significance testing
 - 2025-12-10: Full Signal + Portfolio Integration
   - Scans now automatically update signal tracker and portfolio manager
   - Portfolio tab shows real positions with P&L, entry/exit prices, stop losses

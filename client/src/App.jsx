@@ -587,6 +587,7 @@ const AgentBreakdown = ({ agents, screening, technicalScore, signal }) => {
               const breakdown = agents.dynamic_ml?.breakdown || {};
               const signalContributions = breakdown.signal_contributions || {};
               const featureValues = breakdown.feature_values || {};
+              const validation = breakdown.validation || {};
               const momentum5d = breakdown.momentum_5d || 0;
               const momentum20d = breakdown.momentum_20d || 0;
               const volRatio = breakdown.volatility_ratio || 1;
@@ -604,30 +605,63 @@ const AgentBreakdown = ({ agents, screening, technicalScore, signal }) => {
               };
               
               const hasBreakdown = Object.keys(signalContributions).length > 0;
+              const hasValidation = validation.n_folds > 0;
               
               return (
                 <>
                   <p className="font-semibold text-cyan-800">What it does:</p>
-                  <p className="text-slate-600">ML model analyzes recent price momentum and volume to predict next-day direction.</p>
+                  <p className="text-slate-600">ML model with walk-forward validation - tests predictions on held-out data before scoring.</p>
                   
                   <div className="mt-2 p-2 bg-cyan-100 rounded">
                     <div className="flex items-center justify-between mb-2">
-                      <p className="font-semibold">Final Score: {confidence.toFixed(0)}%</p>
+                      <p className="font-semibold">Calibrated Score: {confidence.toFixed(0)}%</p>
                       <span className={`text-xs px-2 py-0.5 rounded ${confidence >= 55 ? 'bg-emerald-200 text-emerald-800' : 'bg-amber-200 text-amber-800'}`}>
                         {confidence >= 55 ? 'BUY' : 'HOLD'}
                       </span>
                     </div>
                     
+                    {hasValidation && (
+                      <div className="bg-white rounded p-2 mb-3 border-l-4 border-cyan-500">
+                        <p className="text-xs font-bold text-cyan-800 mb-1">Model Validation</p>
+                        <div className="grid grid-cols-2 gap-1 text-xs">
+                          <div className="flex justify-between">
+                            <span className="text-slate-500">Folds tested:</span>
+                            <span className="font-medium">{validation.n_folds}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-slate-500">Out-of-sample accuracy:</span>
+                            <span className={`font-medium ${(validation.overall_accuracy || 0) > 0.52 ? 'text-emerald-600' : 'text-amber-600'}`}>
+                              {((validation.overall_accuracy || 0) * 100).toFixed(1)}%
+                            </span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-slate-500">Base rate:</span>
+                            <span className="font-medium">{((breakdown.base_rate || 0.5) * 100).toFixed(1)}%</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-slate-500">Skill score:</span>
+                            <span className={`font-medium ${(validation.skill_score || 0) > 0.05 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                              {((validation.skill_score || 0) * 100).toFixed(1)}%
+                            </span>
+                          </div>
+                        </div>
+                        <div className="mt-1 pt-1 border-t border-cyan-200">
+                          <span className={`text-xs px-2 py-0.5 rounded ${validation.model_reliable ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
+                            {validation.model_reliable ? 'VALIDATED - Model beats random' : 'UNRELIABLE - No edge detected'}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                    
                     {hasBreakdown ? (
                       <>
-                        <p className="text-xs font-medium text-slate-700 mb-2">Signal Breakdown (what moved the score):</p>
+                        <p className="text-xs font-medium text-slate-700 mb-2">Signal Breakdown:</p>
                         <div className="space-y-2 mb-3">
                           {Object.entries(signalContributions)
                             .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
                             .map(([feature, contrib]) => {
                               const featureVal = featureValues[feature] || 0;
                               const isPositive = contrib >= 0;
-                              const absContrib = Math.abs(contrib);
                               return (
                                 <div key={feature} className="bg-white rounded p-2">
                                   <div className="flex items-center justify-between">
@@ -654,11 +688,11 @@ const AgentBreakdown = ({ agents, screening, technicalScore, signal }) => {
                         
                         <div className="border-t border-cyan-200 pt-2 flex justify-between text-xs">
                           <div>
-                            <span className="text-slate-500">Bullish signals: </span>
+                            <span className="text-slate-500">Bullish: </span>
                             <span className="text-emerald-600 font-bold">+{bullishTotal.toFixed(2)}</span>
                           </div>
                           <div>
-                            <span className="text-slate-500">Bearish signals: </span>
+                            <span className="text-slate-500">Bearish: </span>
                             <span className="text-rose-600 font-bold">{bearishTotal.toFixed(2)}</span>
                           </div>
                         </div>
@@ -668,7 +702,7 @@ const AgentBreakdown = ({ agents, screening, technicalScore, signal }) => {
                     )}
                     
                     <div className="border-t border-cyan-200 pt-2 mt-2">
-                      <p className="text-xs font-medium text-slate-700 mb-1">Context Indicators:</p>
+                      <p className="text-xs font-medium text-slate-700 mb-1">Context:</p>
                       <div className="grid grid-cols-2 gap-2 text-xs">
                         <div className="flex justify-between">
                           <span className="text-slate-500">5d Mom:</span>
