@@ -816,7 +816,7 @@ const StockDetail = ({ stock }) => {
   );
 };
 
-const WorkflowControls = ({ onRunScan, isLoading, lastRun }) => {
+const WorkflowControls = ({ onRunScan, isLoading, lastRun, progress }) => {
   const scanTypes = [
     { id: 'growth', name: 'Growth Stocks', icon: TrendingUp },
     { id: 'value', name: 'Value Stocks', icon: DollarSign },
@@ -858,7 +858,28 @@ const WorkflowControls = ({ onRunScan, isLoading, lastRun }) => {
           Scan All Sectors
         </button>
       </div>
-      {lastRun && (
+      
+      {isLoading && progress && (
+        <div className="mt-4 p-3 bg-blue-50 rounded-lg border border-blue-200">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm font-medium text-blue-700 flex items-center">
+              <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+              Scanning: <span className="ml-1 font-bold">{progress.ticker}</span>
+            </span>
+            <span className="text-sm text-blue-600">
+              {progress.current} / {progress.total} tickers
+            </span>
+          </div>
+          <div className="w-full bg-blue-200 rounded-full h-2.5">
+            <div 
+              className="bg-blue-600 h-2.5 rounded-full transition-all duration-500"
+              style={{ width: `${progress.percent || 0}%` }}
+            ></div>
+          </div>
+        </div>
+      )}
+      
+      {lastRun && !isLoading && (
         <p className="text-xs text-slate-400 mt-3 flex items-center">
           <Clock className="w-3 h-3 mr-1" />
           Last scan: {new Date(lastRun).toLocaleString()}
@@ -931,8 +952,11 @@ const App = () => {
     fetchData();
   }, []);
   
+  const [scanProgress, setScanProgress] = useState(null);
+  
   const handleRunScan = async (scanType) => {
     setIsRunning(true);
+    setScanProgress({ current: 0, total: 10, ticker: 'Starting...', percent: 0 });
     try {
       const res = await fetch('/api/run-scan', {
         method: 'POST',
@@ -947,18 +971,27 @@ const App = () => {
         
         if (status.status === 'completed') {
           setIsRunning(false);
+          setScanProgress(null);
           fetchData();
         } else if (status.status === 'running') {
-          setTimeout(checkStatus, 3000);
+          setScanProgress({
+            current: status.current_index || 0,
+            total: status.total_tickers || 10,
+            ticker: status.current_ticker || 'Scanning...',
+            percent: status.progress || 0
+          });
+          setTimeout(checkStatus, 1500);
         } else {
           setIsRunning(false);
+          setScanProgress(null);
         }
       };
       
-      setTimeout(checkStatus, 5000);
+      setTimeout(checkStatus, 2000);
     } catch (error) {
       console.error('Error running scan:', error);
       setIsRunning(false);
+      setScanProgress(null);
     }
   };
   
@@ -1068,6 +1101,7 @@ const App = () => {
               onRunScan={handleRunScan} 
               isLoading={isRunning} 
               lastRun={data?.timestamp}
+              progress={scanProgress}
             />
             
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">

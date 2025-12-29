@@ -334,12 +334,50 @@ def get_performance():
 
 def run_workflow(scan_type, workflow_id):
     global running_workflows
-    running_workflows[workflow_id] = {"status": "running", "started": datetime.now().isoformat()}
+    
+    universes = {
+        'growth': ['HIMS', 'CAVA', 'DDOG', 'SNOW', 'CRWD', 'NET', 'ZS', 'OKTA', 'MDB', 'CFLT'],
+        'value': ['VZ', 'T', 'WBA', 'PARA', 'INTC', 'F', 'GM', 'WBD', 'KEY', 'ZION'],
+        'tech': ['AAPL', 'MSFT', 'GOOGL', 'META', 'NVDA', 'AMD', 'AVGO', 'CRM', 'ADBE', 'ORCL'],
+        'consumer': ['AMZN', 'TSLA', 'HD', 'MCD', 'NKE', 'SBUX', 'TGT', 'COST', 'LOW', 'TJX'],
+        'healthcare': ['UNH', 'JNJ', 'PFE', 'ABBV', 'MRK', 'LLY', 'TMO', 'ABT', 'DHR', 'BMY']
+    }
+    tickers = universes.get(scan_type, universes['growth'])
+    
+    running_workflows[workflow_id] = {
+        "status": "running", 
+        "started": datetime.now().isoformat(),
+        "current_ticker": tickers[0] if tickers else "",
+        "current_index": 0,
+        "total_tickers": len(tickers),
+        "tickers": tickers
+    }
+    
     try:
         cmd = ["python", os.path.join(BASE_DIR, "main.py"), scan_type]
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=300, cwd=BASE_DIR)
+        process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, 
+                                   text=True, cwd=BASE_DIR, bufsize=1)
         
-        if result.returncode == 0:
+        output_lines = []
+        while True:
+            line = process.stdout.readline()
+            if not line and process.poll() is not None:
+                break
+            if line:
+                output_lines.append(line)
+                for i, ticker in enumerate(tickers):
+                    if f"Analyzing {ticker}" in line or f"--- {ticker} ---" in line or ticker in line[:20]:
+                        running_workflows[workflow_id].update({
+                            "current_ticker": ticker,
+                            "current_index": i + 1,
+                            "progress": int((i + 1) / len(tickers) * 100)
+                        })
+                        break
+        
+        returncode = process.wait(timeout=300)
+        stderr = process.stderr.read()
+        
+        if returncode == 0:
             try:
                 tracker = get_signal_tracker()
                 tracker_stats = tracker.update_from_latest_scan()
@@ -359,9 +397,9 @@ def run_workflow(scan_type, workflow_id):
         running_workflows[workflow_id] = {
             "status": "completed",
             "finished": datetime.now().isoformat(),
-            "returncode": result.returncode,
-            "output": result.stdout[-2000:] if result.stdout else "",
-            "error": result.stderr[-500:] if result.stderr else ""
+            "returncode": returncode,
+            "output": "".join(output_lines[-50:]),
+            "error": stderr[-500:] if stderr else ""
         }
     except subprocess.TimeoutExpired:
         running_workflows[workflow_id] = {"status": "timeout", "finished": datetime.now().isoformat()}
