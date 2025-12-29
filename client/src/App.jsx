@@ -354,16 +354,63 @@ const AgentBreakdown = ({ agents, screening, technicalScore, signal }) => {
           isExpanded={expandedAgent === 'alchemy'}
           onToggle={() => toggleAgent('alchemy')}
           expandedContent={
-            <>
-              <p className="font-semibold text-amber-800">What it does:</p>
-              <p className="text-slate-600">Filters stocks by market cap ($300M-$50B), FCF yield (&gt;3%), and revenue growth. Identifies efficient small/mid-cap growth companies.</p>
-              <div className="mt-2 p-2 bg-amber-100 rounded">
-                <p className="font-semibold">Analysis:</p>
-                <p>Market Cap ${((screeningData.market_cap || 0) / 1e9).toFixed(2)}B is {(screeningData.market_cap || 0) >= 300e6 && (screeningData.market_cap || 0) <= 50e9 ? 'within' : 'outside'} target range.</p>
-                <p>FCF Yield {((screeningData.fcf_yield || 0) * 100).toFixed(1)}% is {(screeningData.fcf_yield || 0) > 0.03 ? 'good' : 'low'}.</p>
-                <p>Revenue Growth {((screeningData.revenue_growth || 0) * 100).toFixed(0)}% indicates {(screeningData.revenue_growth || 0) > 0.15 ? 'strong' : (screeningData.revenue_growth || 0) > 0 ? 'moderate' : 'declining'} growth.</p>
-              </div>
-            </>
+            (() => {
+              const mcap = screeningData.market_cap || 0;
+              const fcf = screeningData.fcf_yield || 0;
+              const revGrowth = screeningData.revenue_growth || 0;
+              const profitMargin = screeningData.profit_margin || 0;
+              const debtEquity = screeningData.debt_to_equity || 0;
+              
+              const mcapPass = mcap >= 300e6 && mcap <= 50e9;
+              const fcfPass = fcf > 0.03;
+              const growthPass = revGrowth > 0.10;
+              const checksPass = [mcapPass, fcfPass, growthPass].filter(Boolean).length;
+              
+              return (
+                <>
+                  <p className="font-semibold text-amber-800">What it does:</p>
+                  <p className="text-slate-600 mb-2">Filters stocks by market cap ($300M-$50B), FCF yield (&gt;3%), and revenue growth. Identifies efficient small/mid-cap growth companies.</p>
+                  
+                  <div className="bg-white rounded p-2 mb-2 border-l-4 border-amber-500">
+                    <p className="text-xs font-bold text-amber-800 mb-1">Screening Criteria ({checksPass}/3 passed)</p>
+                    <div className="space-y-1 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span>Market Cap $300M-$50B</span>
+                        <span className={mcapPass ? 'text-emerald-600 font-bold' : 'text-rose-600'}>
+                          ${(mcap / 1e9).toFixed(2)}B {mcapPass ? '✓' : '✗'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span>FCF Yield &gt;3%</span>
+                        <span className={fcfPass ? 'text-emerald-600 font-bold' : 'text-rose-600'}>
+                          {(fcf * 100).toFixed(1)}% {fcfPass ? '✓' : '✗'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span>Revenue Growth &gt;10%</span>
+                        <span className={growthPass ? 'text-emerald-600 font-bold' : 'text-rose-600'}>
+                          {(revGrowth * 100).toFixed(0)}% {growthPass ? '✓' : '✗'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="mt-2 p-2 bg-amber-100 rounded">
+                    <p className="font-semibold text-xs mb-1">Additional Metrics:</p>
+                    <div className="grid grid-cols-2 gap-1 text-xs">
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">Profit Margin:</span>
+                        <span className={profitMargin > 0 ? 'text-emerald-600' : 'text-rose-600'}>{(profitMargin * 100).toFixed(1)}%</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">Debt/Equity:</span>
+                        <span className={debtEquity < 1 ? 'text-emerald-600' : 'text-amber-600'}>{debtEquity.toFixed(2)}</span>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              );
+            })()
           }
         >
           <div className="flex justify-between">
@@ -391,17 +438,68 @@ const AgentBreakdown = ({ agents, screening, technicalScore, signal }) => {
           isExpanded={expandedAgent === 'tepper'}
           onToggle={() => toggleAgent('tepper')}
           expandedContent={
-            <>
-              <p className="font-semibold text-emerald-800">What it does:</p>
-              <p className="text-slate-600">Runs reverse DCF to find the implied growth rate priced into the stock. If implied growth exceeds expected growth, stock may be overvalued.</p>
-              <div className="mt-2 p-2 bg-emerald-100 rounded">
-                <p className="font-semibold">Analysis:</p>
-                <p>Implied Growth: {agents.tepper?.implied_growth ? `${(agents.tepper.implied_growth * 100).toFixed(1)}%` : 'N/A'}</p>
-                <p>Current Price: ${agents.tepper?.current_price?.toFixed(2) || 'N/A'}</p>
-                <p>Assessment: {agents.value_score?.metrics?.assessment || 'N/A'}</p>
-                <p className="mt-1 text-slate-700">{tepperPass ? 'Stock appears reasonably or under-valued based on DCF analysis.' : 'Stock may be overvalued - implied growth exceeds sustainable levels.'}</p>
-              </div>
-            </>
+            (() => {
+              const impliedGrowth = agents.tepper?.implied_growth || 0;
+              const currentPrice = agents.tepper?.current_price || 0;
+              const fairValue = agents.value_score?.metrics?.fair_value || currentPrice;
+              const assessment = agents.value_score?.metrics?.assessment || 'N/A';
+              const peRatio = screeningData.pe_ratio || 0;
+              const pbRatio = screeningData.pb_ratio || 0;
+              const upside = fairValue > 0 ? ((fairValue - currentPrice) / currentPrice * 100) : 0;
+              
+              return (
+                <>
+                  <p className="font-semibold text-emerald-800">What it does:</p>
+                  <p className="text-slate-600 mb-2">Runs reverse DCF to find the implied growth rate priced into the stock. Compares to sustainable growth expectations.</p>
+                  
+                  <div className="bg-white rounded p-2 mb-2 border-l-4 border-emerald-500">
+                    <p className="text-xs font-bold text-emerald-800 mb-1">DCF Analysis</p>
+                    <div className="space-y-1 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span>Implied Growth Rate:</span>
+                        <span className={impliedGrowth < 0.25 ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold'}>
+                          {(impliedGrowth * 100).toFixed(1)}%
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span>Current Price:</span>
+                        <span className="font-medium">${currentPrice.toFixed(2)}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span>Fair Value Estimate:</span>
+                        <span className="font-medium">${fairValue.toFixed ? fairValue.toFixed(2) : fairValue}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span>Upside/Downside:</span>
+                        <span className={upside > 0 ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold'}>
+                          {upside > 0 ? '+' : ''}{upside.toFixed(1)}%
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="mt-2 p-2 bg-emerald-100 rounded">
+                    <p className="font-semibold text-xs mb-1">Valuation Multiples:</p>
+                    <div className="grid grid-cols-2 gap-1 text-xs">
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">P/E Ratio:</span>
+                        <span className={peRatio > 0 && peRatio < 25 ? 'text-emerald-600' : 'text-amber-600'}>{peRatio > 0 ? peRatio.toFixed(1) : 'N/A'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">P/B Ratio:</span>
+                        <span className={pbRatio > 0 && pbRatio < 3 ? 'text-emerald-600' : 'text-amber-600'}>{pbRatio > 0 ? pbRatio.toFixed(1) : 'N/A'}</span>
+                      </div>
+                    </div>
+                    <div className="mt-2 pt-1 border-t border-emerald-200">
+                      <span className={`text-xs px-2 py-0.5 rounded ${assessment === 'UNDERVALUED' ? 'bg-emerald-200 text-emerald-800' : assessment === 'OVERVALUED' ? 'bg-rose-200 text-rose-800' : 'bg-amber-200 text-amber-800'}`}>
+                        {assessment}
+                      </span>
+                      <span className="text-xs ml-2 text-slate-600">{tepperPass ? 'Valuation looks reasonable' : 'May be overpriced'}</span>
+                    </div>
+                  </div>
+                </>
+              );
+            })()
           }
         >
           <div className="flex justify-between">
@@ -424,16 +522,42 @@ const AgentBreakdown = ({ agents, screening, technicalScore, signal }) => {
           isExpanded={expandedAgent === 'coarse'}
           onToggle={() => toggleAgent('coarse')}
           expandedContent={
-            <>
-              <p className="font-semibold text-orange-800">What it does:</p>
-              <p className="text-slate-600">Sector-level correlation analysis based on arXiv:2511.05463. Groups stocks by sector behavior patterns.</p>
-              <div className="mt-2 p-2 bg-orange-100 rounded">
-                <p className="font-semibold">Analysis:</p>
-                <p>Sector: {screeningData.sector || 'Unknown'}</p>
-                <p>Industry: {screeningData.industry || 'Unknown'}</p>
-                <p className="mt-1 text-slate-700">This stock belongs to the {screeningData.sector || 'Unknown'} sector which helps identify peer correlations and sector-wide momentum.</p>
-              </div>
-            </>
+            (() => {
+              const sector = screeningData.sector || 'Unknown';
+              const industry = screeningData.industry || 'Unknown';
+              const sectorStrength = agents.coarse?.sector_momentum || 0;
+              
+              return (
+                <>
+                  <p className="font-semibold text-orange-800">What it does:</p>
+                  <p className="text-slate-600 mb-2">Sector-level correlation analysis based on arXiv:2511.05463. Groups stocks by sector behavior patterns to identify sector-wide trends.</p>
+                  
+                  <div className="bg-white rounded p-2 mb-2 border-l-4 border-orange-500">
+                    <p className="text-xs font-bold text-orange-800 mb-1">Sector Classification</p>
+                    <div className="space-y-1 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span>Sector:</span>
+                        <span className="font-bold text-orange-700">{sector}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span>Industry:</span>
+                        <span className="font-medium">{industry}</span>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="mt-2 p-2 bg-orange-100 rounded">
+                    <p className="font-semibold text-xs mb-1">Sector Analysis:</p>
+                    <p className="text-xs text-slate-700">Stocks in the {sector} sector tend to move together. This agent uses sector correlations to identify whether the broader sector is supporting or hindering this stock's momentum.</p>
+                    <div className="mt-2 pt-1 border-t border-orange-200">
+                      <span className="text-xs px-2 py-0.5 rounded bg-orange-200 text-orange-800">
+                        Sector context applied to peer analysis
+                      </span>
+                    </div>
+                  </div>
+                </>
+              );
+            })()
           }
         >
           <div className="flex justify-between">
@@ -454,15 +578,51 @@ const AgentBreakdown = ({ agents, screening, technicalScore, signal }) => {
           isExpanded={expandedAgent === 'ricci'}
           onToggle={() => toggleAgent('ricci')}
           expandedContent={
-            <>
-              <p className="font-semibold text-purple-800">What it does:</p>
-              <p className="text-slate-600">Uses geometric curvature (Ricci flow) on correlation graphs to detect natural peer groups beyond sector classification.</p>
-              <div className="mt-2 p-2 bg-purple-100 rounded">
-                <p className="font-semibold">Detected Peers:</p>
-                <p>{(agents.ricci?.cluster || []).length > 0 ? (agents.ricci?.cluster || []).join(', ') : 'No strong peer cluster detected'}</p>
-                <p className="mt-1 text-slate-700">Found {(agents.ricci?.cluster || []).length} stocks with similar price behavior patterns. These peers are used by MaGNet for network confirmation.</p>
-              </div>
-            </>
+            (() => {
+              const cluster = agents.ricci?.cluster || [];
+              const clusterSize = cluster.length;
+              const hasCluster = clusterSize > 0;
+              
+              return (
+                <>
+                  <p className="font-semibold text-purple-800">What it does:</p>
+                  <p className="text-slate-600 mb-2">Uses geometric curvature (Ricci flow) on correlation graphs to detect natural peer groups beyond simple sector classification.</p>
+                  
+                  <div className="bg-white rounded p-2 mb-2 border-l-4 border-purple-500">
+                    <p className="text-xs font-bold text-purple-800 mb-1">Detected Peer Cluster</p>
+                    <div className="space-y-1 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span>Cluster Size:</span>
+                        <span className={`font-bold ${clusterSize >= 3 ? 'text-emerald-600' : 'text-amber-600'}`}>
+                          {clusterSize} peers {clusterSize >= 3 ? '(Strong)' : '(Weak)'}
+                        </span>
+                      </div>
+                      {hasCluster && (
+                        <div className="mt-1">
+                          <span className="text-slate-500">Peer stocks:</span>
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {cluster.slice(0, 6).map((peer, i) => (
+                              <span key={i} className="px-1.5 py-0.5 bg-purple-100 text-purple-700 rounded text-xs">{peer}</span>
+                            ))}
+                            {cluster.length > 6 && <span className="text-slate-500 text-xs">+{cluster.length - 6} more</span>}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  
+                  <div className="mt-2 p-2 bg-purple-100 rounded">
+                    <p className="font-semibold text-xs mb-1">How it works:</p>
+                    <p className="text-xs text-slate-700">Ricci curvature measures how "connected" stocks are in the correlation network. Stocks with similar curvature patterns form natural peer groups that move together.</p>
+                    <div className="mt-2 pt-1 border-t border-purple-200">
+                      <span className={`text-xs px-2 py-0.5 rounded ${hasCluster ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                        {hasCluster ? 'Peer cluster detected' : 'No strong peer cluster'}
+                      </span>
+                    </div>
+                  </div>
+                </>
+              );
+            })()
           }
         >
           <div className="flex justify-between">
@@ -484,15 +644,53 @@ const AgentBreakdown = ({ agents, screening, technicalScore, signal }) => {
           isExpanded={expandedAgent === 'magnet'}
           onToggle={() => toggleAgent('magnet')}
           expandedContent={
-            <>
-              <p className="font-semibold text-blue-800">What it does:</p>
-              <p className="text-slate-600">Validates momentum using network effects. If peer cluster shows positive returns, confirms the signal strength.</p>
-              <div className="mt-2 p-2 bg-blue-100 rounded">
-                <p className="font-semibold">Analysis:</p>
-                <p>Cluster Return: {((agents.magnet?.cluster_return || 0) * 100).toFixed(2)}%</p>
-                <p className="mt-1 text-slate-700">{magnetPass ? 'Peer group is showing positive momentum, confirming network effect.' : 'Peer group momentum is weak or negative - signal lacks network confirmation.'}</p>
-              </div>
-            </>
+            (() => {
+              const clusterReturn = agents.magnet?.cluster_return || 0;
+              const clusterSize = (agents.ricci?.cluster || []).length;
+              
+              return (
+                <>
+                  <p className="font-semibold text-blue-800">What it does:</p>
+                  <p className="text-slate-600 mb-2">Validates momentum using network effects. If the peer cluster shows positive returns, it confirms the signal strength.</p>
+                  
+                  <div className="bg-white rounded p-2 mb-2 border-l-4 border-blue-500">
+                    <p className="text-xs font-bold text-blue-800 mb-1">Network Momentum Analysis</p>
+                    <div className="space-y-1 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span>Peer Cluster Return:</span>
+                        <span className={`font-bold ${clusterReturn > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                          {clusterReturn > 0 ? '+' : ''}{(clusterReturn * 100).toFixed(2)}%
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span>Peers in cluster:</span>
+                        <span className="font-medium">{clusterSize}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span>Network Confirmation:</span>
+                        <span className={`font-bold ${magnetPass ? 'text-emerald-600' : 'text-rose-600'}`}>
+                          {magnetPass ? 'CONFIRMED' : 'WEAK'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="mt-2 p-2 bg-blue-100 rounded">
+                    <p className="font-semibold text-xs mb-1">Interpretation:</p>
+                    <p className="text-xs text-slate-700">
+                      {magnetPass 
+                        ? 'The peer group is showing positive momentum, which validates that the stock is riding a broader trend rather than moving in isolation.' 
+                        : 'Peer group momentum is weak or negative. The stock may be moving against its natural peer group, which is a warning sign.'}
+                    </p>
+                    <div className="mt-2 pt-1 border-t border-blue-200">
+                      <span className={`text-xs px-2 py-0.5 rounded ${magnetPass ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
+                        {magnetPass ? 'Network effect: Bullish' : 'Network effect: Caution'}
+                      </span>
+                    </div>
+                  </div>
+                </>
+              );
+            })()
           }
         >
           <div className="flex justify-between">
@@ -515,16 +713,59 @@ const AgentBreakdown = ({ agents, screening, technicalScore, signal }) => {
           isExpanded={expandedAgent === 'deltalag'}
           onToggle={() => toggleAgent('deltalag')}
           expandedContent={
-            <>
-              <p className="font-semibold text-rose-800">What it does:</p>
-              <p className="text-slate-600">Detects lead-lag relationships between stocks. Identifies if this stock tends to lead or follow market movements.</p>
-              <div className="mt-2 p-2 bg-rose-100 rounded">
-                <p className="font-semibold">Analysis:</p>
-                <p>Lead-Lag Signal: {(agents.deltalag?.signal || 0).toFixed(4)}</p>
-                <p>Stability Bonus: +{agents.deltalag?.stability_bonus || 0}</p>
-                <p className="mt-1 text-slate-700">{(agents.deltalag?.signal || 0) > 0 ? 'Positive signal indicates this stock may be leading upward movement.' : 'Neutral or lagging signal detected.'}</p>
-              </div>
-            </>
+            (() => {
+              const signal = agents.deltalag?.signal || 0;
+              const stability = agents.deltalag?.stability_bonus || 0;
+              const isLeader = signal > 0.001;
+              const isLagger = signal < -0.001;
+              
+              return (
+                <>
+                  <p className="font-semibold text-rose-800">What it does:</p>
+                  <p className="text-slate-600 mb-2">Detects lead-lag relationships between stocks. Identifies if this stock tends to lead or follow market movements.</p>
+                  
+                  <div className="bg-white rounded p-2 mb-2 border-l-4 border-rose-500">
+                    <p className="text-xs font-bold text-rose-800 mb-1">Lead-Lag Analysis</p>
+                    <div className="space-y-1 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span>Lead-Lag Signal:</span>
+                        <span className={`font-bold ${signal > 0 ? 'text-emerald-600' : signal < 0 ? 'text-rose-600' : 'text-slate-600'}`}>
+                          {signal.toFixed(4)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span>Stability Bonus:</span>
+                        <span className={`font-medium ${stability > 0 ? 'text-emerald-600' : 'text-slate-600'}`}>
+                          +{stability}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span>Position:</span>
+                        <span className={`font-bold ${isLeader ? 'text-emerald-600' : isLagger ? 'text-rose-600' : 'text-amber-600'}`}>
+                          {isLeader ? 'LEADER' : isLagger ? 'LAGGER' : 'NEUTRAL'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="mt-2 p-2 bg-rose-100 rounded">
+                    <p className="font-semibold text-xs mb-1">Interpretation:</p>
+                    <p className="text-xs text-slate-700">
+                      {isLeader 
+                        ? 'This stock tends to LEAD market movements. Price changes here may predict similar moves in peer stocks.' 
+                        : isLagger 
+                          ? 'This stock LAGS behind peers. It may be following trends started by other stocks.'
+                          : 'Neutral position - no clear lead or lag relationship detected.'}
+                    </p>
+                    <div className="mt-2 pt-1 border-t border-rose-200">
+                      <span className={`text-xs px-2 py-0.5 rounded ${isLeader ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                        {isLeader ? 'Leading indicator' : 'Not a leading indicator'}
+                      </span>
+                    </div>
+                  </div>
+                </>
+              );
+            })()
           }
         >
           <div className="flex justify-between">
@@ -548,18 +789,64 @@ const AgentBreakdown = ({ agents, screening, technicalScore, signal }) => {
           isExpanded={expandedAgent === 'mshgfn'}
           onToggle={() => toggleAgent('mshgfn')}
           expandedContent={
-            <>
-              <p className="font-semibold text-indigo-800">What it does:</p>
-              <p className="text-slate-600">Multi-scale trend alignment. Checks if short (5d), mid (20d), and long (60d) term trends are aligned.</p>
-              <div className="mt-2 p-2 bg-indigo-100 rounded">
-                <p className="font-semibold">Analysis:</p>
-                <p>Short-term (5d): {trend.short_return?.toFixed(1) || 0}% - {trend.short_trend ? 'Bullish' : 'Bearish'}</p>
-                <p>Mid-term (20d): {trend.mid_return?.toFixed(1) || 0}% - {trend.mid_trend ? 'Bullish' : 'Bearish'}</p>
-                <p>Long-term (60d): {trend.long_return?.toFixed(1) || 0}% - {trend.long_trend ? 'Bullish' : 'Bearish'}</p>
-                <p>Trend Strength: {trend.trend_strength?.toFixed(2) || 'N/A'}</p>
-                <p className="mt-1 text-slate-700">{mshgfnPass ? 'Multiple timeframes are aligned - strong trend confirmation.' : 'Trend alignment is weak - mixed signals across timeframes.'}</p>
-              </div>
-            </>
+            (() => {
+              const shortRet = trend.short_return || 0;
+              const midRet = trend.mid_return || 0;
+              const longRet = trend.long_return || 0;
+              const shortTrend = trend.short_trend;
+              const midTrend = trend.mid_trend;
+              const longTrend = trend.long_trend;
+              const aligned = trend.trends_aligned || 0;
+              const strength = trend.trend_strength || 0;
+              
+              return (
+                <>
+                  <p className="font-semibold text-indigo-800">What it does:</p>
+                  <p className="text-slate-600 mb-2">Multi-scale trend alignment. Checks if short (5d), mid (20d), and long (60d) term trends are aligned for strong momentum.</p>
+                  
+                  <div className="bg-white rounded p-2 mb-2 border-l-4 border-indigo-500">
+                    <p className="text-xs font-bold text-indigo-800 mb-1">Trend Alignment ({aligned}/3)</p>
+                    <div className="space-y-2 text-xs">
+                      <div className="flex items-center justify-between p-1 rounded" style={{backgroundColor: shortTrend ? '#d1fae5' : '#fee2e2'}}>
+                        <span>Short-term (5d):</span>
+                        <span className={`font-bold ${shortRet >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                          {shortRet >= 0 ? '+' : ''}{shortRet.toFixed(1)}% {shortTrend ? '▲' : '▼'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between p-1 rounded" style={{backgroundColor: midTrend ? '#d1fae5' : '#fee2e2'}}>
+                        <span>Mid-term (20d):</span>
+                        <span className={`font-bold ${midRet >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                          {midRet >= 0 ? '+' : ''}{midRet.toFixed(1)}% {midTrend ? '▲' : '▼'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between p-1 rounded" style={{backgroundColor: longTrend ? '#d1fae5' : '#fee2e2'}}>
+                        <span>Long-term (60d):</span>
+                        <span className={`font-bold ${longRet >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                          {longRet >= 0 ? '+' : ''}{longRet.toFixed(1)}% {longTrend ? '▲' : '▼'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="mt-2 p-2 bg-indigo-100 rounded">
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="font-semibold">Trend Strength:</span>
+                      <span className={`font-bold ${strength > 0.5 ? 'text-emerald-600' : 'text-amber-600'}`}>{strength.toFixed(2)}</span>
+                    </div>
+                    <p className="text-xs text-slate-700">
+                      {mshgfnPass 
+                        ? 'All timeframes are aligned in the same direction - this is a strong trend confirmation signal.' 
+                        : 'Mixed signals across timeframes. Short and long-term trends are not aligned, suggesting uncertainty.'}
+                    </p>
+                    <div className="mt-2 pt-1 border-t border-indigo-200">
+                      <span className={`text-xs px-2 py-0.5 rounded ${mshgfnPass ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                        {trendQuality} trend
+                      </span>
+                    </div>
+                  </div>
+                </>
+              );
+            })()
           }
         >
           <div className="flex justify-between">
