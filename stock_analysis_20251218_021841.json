@@ -1,0 +1,523 @@
+{
+  "timestamp": "2025-12-18T02:18:38.998758",
+  "buy_signals": [],
+  "watchlist": [
+    {
+      "ticker": "AMD",
+      "screening_data": {
+        "ticker": "AMD",
+        "market_cap": 322531328000,
+        "fcf_yield": 0,
+        "revenue_growth": 0.356,
+        "earnings_growth": 0.603,
+        "sector": "Technology",
+        "industry": "Semiconductors"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 0,
+          "metrics": {
+            "total_score": 0,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "sector_momentum": {
+          "sector": "Technology",
+          "momentum": -0.09063144760069489
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": false,
+            "mid_trend": false,
+            "long_trend": true,
+            "vol_force": false,
+            "short_return": -10.531541722794035,
+            "mid_return": -11.380005410027305,
+            "long_return": 23.141468546484667,
+            "trends_aligned": 1.0,
+            "trend_strength": 15.017671893102003,
+            "trend_quality": "WEAK",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": true,
+          "confidence": 0.5695003129018326,
+          "breakdown": {
+            "importances": {
+              "Lag1": 0.26820820783405197,
+              "Lag2": 0.3059525892677997,
+              "Lag3": 0.4258392028981483,
+              "Vol_Chg": 0.0
+            },
+            "top_feature": "Lag3",
+            "feature_values": {
+              "Lag1": 0.00765967975655335,
+              "Lag2": -0.015181691653736284,
+              "Lag3": -0.048096437920576274,
+              "Vol_Chg": 0.0
+            },
+            "signal_contributions": {
+              "Lag1": 0.20543889800879417,
+              "Lag2": -0.464487787092596,
+              "Lag3": -2.048134878633847,
+              "Vol_Chg": 0.0
+            },
+            "bullish_total": 0.20543889800879417,
+            "bearish_total": -2.512622665726443,
+            "momentum_5d": -0.10527503274933647,
+            "momentum_20d": -0.13973682580205715,
+            "volatility_ratio": 0.8702671791657787,
+            "rsi": 32.61141980711491,
+            "base_rate": 0.5,
+            "final_score": 0.5695003129018326
+          }
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "sector": "Technology",
+      "technical_score": 1,
+      "position_size": 0.75,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "INTC",
+      "screening_data": {
+        "ticker": "INTC",
+        "market_cap": 171958484992,
+        "fcf_yield": 0,
+        "revenue_growth": 0.028,
+        "earnings_growth": 0,
+        "sector": "Technology",
+        "industry": "Semiconductors"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 10,
+          "metrics": {
+            "pb_ratio": "1.62",
+            "total_score": 10,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "sector_momentum": {
+          "sector": "Technology",
+          "momentum": -0.09063144760069489
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": false,
+            "mid_trend": true,
+            "long_trend": true,
+            "vol_force": false,
+            "short_return": -8.757274693648709,
+            "mid_return": 2.6772959566165433,
+            "long_return": 15.470852113824352,
+            "trends_aligned": 2.0,
+            "trend_strength": 8.968474254696535,
+            "trend_quality": "DEVELOPING",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.42668826425221845,
+          "breakdown": {
+            "importances": {
+              "Lag1": 0.24692070935541235,
+              "Lag2": 0.35452850100517735,
+              "Lag3": 0.3985507896394103,
+              "Vol_Chg": 0.0
+            },
+            "top_feature": "Lag3",
+            "feature_values": {
+              "Lag1": -0.0053318303703409065,
+              "Lag2": -0.007934489311331672,
+              "Lag3": -0.04302700633919487,
+              "Vol_Chg": 0.0
+            },
+            "signal_contributions": {
+              "Lag1": -0.13165393372073078,
+              "Lag2": -0.28130026017880194,
+              "Lag3": -1.7148447352306029,
+              "Vol_Chg": 0.0
+            },
+            "bullish_total": 0.0,
+            "bearish_total": -2.127798929130136,
+            "momentum_5d": -0.11598822177105228,
+            "momentum_20d": 0.05010187341295036,
+            "volatility_ratio": 0.39512333157778146,
+            "rsi": 49.28023025236063,
+            "base_rate": 0.5,
+            "final_score": 0.42668826425221845
+          }
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "sector": "Technology",
+      "technical_score": 0,
+      "position_size": 0.75,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "QCOM",
+      "screening_data": {
+        "ticker": "QCOM",
+        "market_cap": 185954861056,
+        "fcf_yield": 0,
+        "revenue_growth": 0.1,
+        "earnings_growth": 0,
+        "sector": "Technology",
+        "industry": "Semiconductors"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 0,
+          "metrics": {
+            "total_score": 0,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "sector_momentum": {
+          "sector": "Technology",
+          "momentum": -0.09063144760069489
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": false,
+            "mid_trend": true,
+            "long_trend": false,
+            "vol_force": false,
+            "short_return": -4.926357215255484,
+            "mid_return": 4.2806547929833405,
+            "long_return": -0.1898028552966613,
+            "trends_aligned": 1.0,
+            "trend_strength": 3.132271621178495,
+            "trend_quality": "WEAK",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": true,
+          "confidence": 0.6747963716782283,
+          "breakdown": {
+            "importances": {
+              "Lag1": 0.41140773795702834,
+              "Lag2": 0.2975237599483171,
+              "Lag3": 0.29106850209465457,
+              "Vol_Chg": 0.0
+            },
+            "top_feature": "Lag1",
+            "feature_values": {
+              "Lag1": -0.017516453675494814,
+              "Lag2": 0.0054405813967719485,
+              "Lag3": -0.016439625509408473,
+              "Vol_Chg": 0.0
+            },
+            "signal_contributions": {
+              "Lag1": -0.7206404583664396,
+              "Lag2": 0.16187022334724568,
+              "Lag3": -0.4785057172020597,
+              "Vol_Chg": 0.0
+            },
+            "bullish_total": 0.16187022334724568,
+            "bearish_total": -1.1991461755684993,
+            "momentum_5d": -0.05416832233300939,
+            "momentum_20d": 0.049440179588529753,
+            "volatility_ratio": 0.6232312346812099,
+            "rsi": 64.46371825823084,
+            "base_rate": 0.5,
+            "final_score": 0.6747963716782283
+          }
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "sector": "Technology",
+      "technical_score": 1,
+      "position_size": 0.75,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "TXN",
+      "screening_data": {
+        "ticker": "TXN",
+        "market_cap": 158635343872,
+        "fcf_yield": 0,
+        "revenue_growth": 0.142,
+        "earnings_growth": 0.007,
+        "sector": "Technology",
+        "industry": "Semiconductors"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 10,
+          "metrics": {
+            "52w_position": "42.9% of range",
+            "total_score": 10,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "sector_momentum": {
+          "sector": "Technology",
+          "momentum": -0.09063144760069489
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": false,
+            "mid_trend": true,
+            "long_trend": false,
+            "vol_force": false,
+            "short_return": -3.9522170683924163,
+            "mid_return": 11.07645907499235,
+            "long_return": -4.550276765857653,
+            "trends_aligned": 1.0,
+            "trend_strength": 6.526317636414139,
+            "trend_quality": "WEAK",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": true,
+          "confidence": 0.562808932535588,
+          "breakdown": {
+            "importances": {
+              "Lag1": 0.3558099214670508,
+              "Lag2": 0.3602639994456224,
+              "Lag3": 0.28392607908732675,
+              "Vol_Chg": 0.0
+            },
+            "top_feature": "Lag2",
+            "feature_values": {
+              "Lag1": -0.0023037796218303708,
+              "Lag2": -0.008081579328057087,
+              "Lag3": -0.012385093976318484,
+              "Vol_Chg": 0.0
+            },
+            "signal_contributions": {
+              "Lag1": -0.08197076463208562,
+              "Lag2": -0.2911502090562912,
+              "Lag3": -0.35164511718241764,
+              "Vol_Chg": 0.0
+            },
+            "bullish_total": 0.0,
+            "bearish_total": -0.7247660908707945,
+            "momentum_5d": -0.03952217068392416,
+            "momentum_20d": 0.10914058841581342,
+            "volatility_ratio": 0.36453442585862517,
+            "rsi": 64.20239637202988,
+            "base_rate": 0.5,
+            "final_score": 0.562808932535588
+          }
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "sector": "Technology",
+      "technical_score": 1,
+      "position_size": 0.75,
+      "signal": "WATCHLIST"
+    }
+  ],
+  "rejected": [
+    {
+      "ticker": "MU",
+      "screening_data": {
+        "ticker": "MU",
+        "market_cap": 253788880896,
+        "fcf_yield": 0,
+        "revenue_growth": 0.46,
+        "earnings_growth": 2.569,
+        "sector": "Technology",
+        "industry": "Semiconductors"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 0,
+          "metrics": {
+            "total_score": 0,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": [
+            "AMAT"
+          ]
+        },
+        "magnet": {
+          "pass": false,
+          "cluster_return": -0.08085588191297577
+        }
+      },
+      "sector": "Technology",
+      "rejection_reason": "network_confirmation"
+    },
+    {
+      "ticker": "AMAT",
+      "screening_data": {
+        "ticker": "AMAT",
+        "market_cap": 197782421504,
+        "fcf_yield": 0,
+        "revenue_growth": -0.035,
+        "earnings_growth": 0.133,
+        "sector": "Technology",
+        "industry": "Semiconductor Equipment & Materials"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 0,
+          "metrics": {
+            "total_score": 0,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": [
+            "MU"
+          ]
+        },
+        "magnet": {
+          "pass": false,
+          "cluster_return": -0.12744714180779637
+        }
+      },
+      "sector": "Technology",
+      "rejection_reason": "network_confirmation"
+    }
+  ],
+  "market_conditions": {
+    "position_size": 0.75,
+    "status": "REDUCED"
+  },
+  "coarse_grain": {
+    "sectors_analyzed": [
+      "Technology"
+    ],
+    "risk_on_sectors": null,
+    "risk_off_sectors": null
+  },
+  "distributional_risk": {
+    "regime": "LOW_VOLATILITY",
+    "metrics": {
+      "kurtosis": -0.9650334856673095,
+      "skewness": -0.36032645638102623,
+      "cs_volatility": 0.0130007669310791,
+      "kurtosis_trend": -0.32348945922075933,
+      "risk_regime": "LOW_VOLATILITY",
+      "sector_metrics": {
+        "Technology": {
+          "mean": -0.032716418507645194,
+          "volatility": 0.0130007669310791,
+          "skewness": -0.36032645638102623,
+          "kurtosis": -0.9650334856673095
+        }
+      }
+    }
+  }
+}
