@@ -1,0 +1,1821 @@
+{
+  "timestamp": "2025-12-29T15:24:38.829511",
+  "buy_signals": [],
+  "watchlist": [
+    {
+      "ticker": "PLTR",
+      "screening_data": {
+        "ticker": "PLTR",
+        "market_cap": 441965379584,
+        "fcf_yield": 0,
+        "revenue_growth": 0,
+        "earnings_growth": 0,
+        "sector": "Unknown",
+        "industry": "Unknown"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 0,
+          "metrics": {
+            "total_score": 0,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": false,
+            "mid_trend": true,
+            "long_trend": true,
+            "vol_force": false,
+            "short_return": -4.412824903149792,
+            "mid_return": 10.705111999362282,
+            "long_return": 7.135835397285706,
+            "trends_aligned": 2.0,
+            "trend_strength": 7.417924099932594,
+            "trend_quality": "DEVELOPING",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.5002450004202027,
+          "breakdown": {
+            "importances": {
+              "Lag1": 0.26692387949819407,
+              "Lag2": 0.3810360685707966,
+              "Lag3": 0.3520400519310094,
+              "Vol_Chg": 0.0
+            },
+            "top_feature": "Lag2",
+            "feature_values": {
+              "Lag1": -0.028119645190125886,
+              "Lag2": 0.00020601290437793907,
+              "Lag3": 0.0007733228094517486,
+              "Vol_Chg": 0.0
+            },
+            "signal_contributions": {
+              "Lag1": -0.7505804784261135,
+              "Lag2": 0.007849834715902134,
+              "Lag3": 0.027224060199882768,
+              "Vol_Chg": 0.0
+            },
+            "bullish_total": 0.0350738949157849,
+            "bearish_total": -0.7505804784261135,
+            "momentum_5d": -0.041162511701718696,
+            "momentum_20d": 0.10074206903023764,
+            "volatility_ratio": 0.5535697926662969,
+            "rsi": 54.76783660842841,
+            "base_rate": 0.5700000000000001,
+            "final_score": 0.5002450004202027,
+            "validation": {
+              "n_folds": 5,
+              "overall_accuracy": 0.58,
+              "brier_score": 0.24449129044362286,
+              "skill_score": 0.002483515528881153,
+              "model_reliable": false,
+              "raw_prediction": 0.5986506495947046,
+              "calibrated_prediction": 0.5002450004202027
+            }
+          }
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "DKNG",
+      "screening_data": {
+        "ticker": "DKNG",
+        "market_cap": 17178128384,
+        "fcf_yield": 0,
+        "revenue_growth": 0.044,
+        "earnings_growth": 0,
+        "sector": "Consumer Cyclical",
+        "industry": "Gambling"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 20,
+          "metrics": {
+            "52w_position": "25.8% of range (DEEP VALUE)",
+            "total_score": 20,
+            "assessment": "FAIR VALUE"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": false,
+            "mid_trend": true,
+            "long_trend": false,
+            "vol_force": false,
+            "short_return": -1.1174876426767733,
+            "mid_return": 1.8895760550082352,
+            "long_return": -2.4314408717052705,
+            "trends_aligned": 1.0,
+            "trend_strength": 1.8128348564634262,
+            "trend_quality": "WEAK",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.5,
+          "breakdown": {
+            "importances": {
+              "Lag1": 0.2792195130327494,
+              "Lag2": 0.34042916165353887,
+              "Lag3": 0.3803513253137117,
+              "Vol_Chg": 0.0
+            },
+            "top_feature": "Lag3",
+            "feature_values": {
+              "Lag1": 0.012188101996550182,
+              "Lag2": -0.002316208133588127,
+              "Lag3": -0.010315203284006036,
+              "Vol_Chg": 0.0
+            },
+            "signal_contributions": {
+              "Lag1": 0.34031559042702225,
+              "Lag2": -0.0788504793132514,
+              "Lag3": -0.3923401239952047,
+              "Vol_Chg": 0.0
+            },
+            "bullish_total": 0.34031559042702225,
+            "bearish_total": -0.4711906033084561,
+            "momentum_5d": 0.008769343615583791,
+            "momentum_20d": 0.04071165501607954,
+            "volatility_ratio": 0.6982528261055901,
+            "rsi": 40.92465959105674,
+            "base_rate": 0.55,
+            "final_score": 0.5,
+            "validation": {
+              "n_folds": 5,
+              "overall_accuracy": 0.45,
+              "brier_score": 0.28873616803589536,
+              "skill_score": -0.1666107794716536,
+              "model_reliable": false,
+              "raw_prediction": 0.3347143364560266,
+              "calibrated_prediction": 0.5
+            }
+          }
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "SNOW",
+      "screening_data": {
+        "ticker": "SNOW",
+        "market_cap": 76632268800,
+        "fcf_yield": 0,
+        "revenue_growth": 0.287,
+        "earnings_growth": 0,
+        "sector": "Technology",
+        "industry": "Software - Application"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 0,
+          "metrics": {
+            "total_score": 0,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": false,
+            "mid_trend": false,
+            "long_trend": false,
+            "vol_force": false,
+            "short_return": -1.278431468569008,
+            "mid_return": -11.134919666108633,
+            "long_return": -4.742861912532714,
+            "trends_aligned": 0.0,
+            "trend_strength": 5.718737682403451,
+            "trend_quality": "BEARISH",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.5,
+          "breakdown": {
+            "importances": {
+              "Lag1": 0.3197948064771363,
+              "Lag2": 0.28433218519687253,
+              "Lag3": 0.3958730083259911,
+              "Vol_Chg": 0.0
+            },
+            "top_feature": "Lag3",
+            "feature_values": {
+              "Lag1": 0.008786609612879248,
+              "Lag2": -0.0140826892127075,
+              "Lag3": -0.00767056190471449,
+              "Vol_Chg": 0.0
+            },
+            "signal_contributions": {
+              "Lag1": 0.28099121207408645,
+              "Lag2": -0.40041617972975485,
+              "Lag3": -0.3036568416770069,
+              "Vol_Chg": 0.0
+            },
+            "bullish_total": 0.28099121207408645,
+            "bearish_total": -0.7040730214067618,
+            "momentum_5d": 0.0066528620105754666,
+            "momentum_20d": -0.10866105100646728,
+            "volatility_ratio": 0.4278586185767494,
+            "rsi": 48.970847694077136,
+            "base_rate": 0.6,
+            "final_score": 0.5,
+            "validation": {
+              "n_folds": 5,
+              "overall_accuracy": 0.52,
+              "brier_score": 0.2691889985595112,
+              "skill_score": -0.12162082686395448,
+              "model_reliable": false,
+              "raw_prediction": 0.58046368230939,
+              "calibrated_prediction": 0.5
+            }
+          }
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "DDOG",
+      "screening_data": {
+        "ticker": "DDOG",
+        "market_cap": 48424124416,
+        "fcf_yield": 0,
+        "revenue_growth": 0.284,
+        "earnings_growth": -0.337,
+        "sector": "Technology",
+        "industry": "Software - Application"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 10,
+          "metrics": {
+            "52w_position": "45.3% of range",
+            "total_score": 10,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": false,
+            "mid_trend": false,
+            "long_trend": false,
+            "vol_force": false,
+            "short_return": -2.643824095332581,
+            "mid_return": -12.545914074943365,
+            "long_return": -9.043611068340319,
+            "trends_aligned": 0.0,
+            "trend_strength": 8.077783079538754,
+            "trend_quality": "BEARISH",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.5,
+          "breakdown": {
+            "importances": {
+              "Lag1": 0.2943320263050519,
+              "Lag2": 0.342628855858526,
+              "Lag3": 0.3630391178364221,
+              "Vol_Chg": 0.0
+            },
+            "top_feature": "Lag3",
+            "feature_values": {
+              "Lag1": 0.0019922426010510197,
+              "Lag2": -0.022587286963885567,
+              "Lag3": -0.0043006248315067275,
+              "Vol_Chg": 0.0
+            },
+            "signal_contributions": {
+              "Lag1": 0.05863808016585938,
+              "Lag2": -0.7739056289384311,
+              "Lag3": -0.15612950449756138,
+              "Vol_Chg": 0.0
+            },
+            "bullish_total": 0.05863808016585938,
+            "bearish_total": -0.9300351334359924,
+            "momentum_5d": -0.01638295506629517,
+            "momentum_20d": -0.13699143129467983,
+            "volatility_ratio": 0.8974644467691381,
+            "rsi": 20.862774140722877,
+            "base_rate": 0.52,
+            "final_score": 0.5,
+            "validation": {
+              "n_folds": 5,
+              "overall_accuracy": 0.53,
+              "brier_score": 0.26109705257785165,
+              "skill_score": -0.04606190894729756,
+              "model_reliable": false,
+              "raw_prediction": 0.4061013841519015,
+              "calibrated_prediction": 0.5
+            }
+          }
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "NET",
+      "screening_data": {
+        "ticker": "NET",
+        "market_cap": 70178832384,
+        "fcf_yield": 0,
+        "revenue_growth": 0.307,
+        "earnings_growth": 0,
+        "sector": "Technology",
+        "industry": "Software - Infrastructure"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 0,
+          "metrics": {
+            "total_score": 0,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": [
+            "CRWD"
+          ]
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": -0.006799278806371989
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": false,
+            "mid_trend": true,
+            "long_trend": false,
+            "vol_force": false,
+            "short_return": -0.8462790635154094,
+            "mid_return": 1.597367750517864,
+            "long_return": -7.5321882140343295,
+            "trends_aligned": 1.0,
+            "trend_strength": 3.325278342689201,
+            "trend_quality": "WEAK",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.5,
+          "breakdown": {
+            "importances": {
+              "Lag1": 0.29984181808002947,
+              "Lag2": 0.4495445936883027,
+              "Lag3": 0.25061358823166785,
+              "Vol_Chg": 0.0
+            },
+            "top_feature": "Lag2",
+            "feature_values": {
+              "Lag1": -0.0013323017249674551,
+              "Lag2": 0.002870159470503175,
+              "Lag3": 9.900164655363142e-05,
+              "Vol_Chg": 0.0
+            },
+            "signal_contributions": {
+              "Lag1": -0.03994797714454012,
+              "Lag2": 0.12902646729879838,
+              "Lag3": 0.00248111578836489,
+              "Vol_Chg": 0.0
+            },
+            "bullish_total": 0.13150758308716326,
+            "bearish_total": -0.03994797714454012,
+            "momentum_5d": 0.023865564199361033,
+            "momentum_20d": 0.0006992626989346107,
+            "volatility_ratio": 0.8480146947018492,
+            "rsi": 44.470585050796984,
+            "base_rate": 0.66,
+            "final_score": 0.5,
+            "validation": {
+              "n_folds": 5,
+              "overall_accuracy": 0.6000000000000001,
+              "brier_score": 0.25608889305107346,
+              "skill_score": -0.14121610043204935,
+              "model_reliable": false,
+              "raw_prediction": 0.6748057560673278,
+              "calibrated_prediction": 0.5
+            }
+          }
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "ZS",
+      "screening_data": {
+        "ticker": "ZS",
+        "market_cap": 36582690816,
+        "fcf_yield": 0,
+        "revenue_growth": 0.255,
+        "earnings_growth": 0,
+        "sector": "Technology",
+        "industry": "Software - Infrastructure"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 10,
+          "metrics": {
+            "52w_position": "33.9% of range",
+            "total_score": 10,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": [
+            "CRWD"
+          ]
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": -0.006799278806371989
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": false,
+            "mid_trend": false,
+            "long_trend": false,
+            "vol_force": false,
+            "short_return": -1.1419991900117998,
+            "mid_return": -5.705362114624313,
+            "long_return": -24.887858568548637,
+            "trends_aligned": 0.0,
+            "trend_strength": 10.578406624394917,
+            "trend_quality": "BEARISH",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.5,
+          "breakdown": {
+            "importances": {
+              "Lag1": 0.25868567182268876,
+              "Lag2": 0.3754103202173558,
+              "Lag3": 0.3659040079599555,
+              "Vol_Chg": 0.0
+            },
+            "top_feature": "Lag2",
+            "feature_values": {
+              "Lag1": 0.004006960559620021,
+              "Lag2": 0.0012209958588611514,
+              "Lag3": -0.011764687315820255,
+              "Vol_Chg": 0.0
+            },
+            "signal_contributions": {
+              "Lag1": 0.1036543284332322,
+              "Lag2": 0.04583744463591302,
+              "Lag3": -0.4304746241254282,
+              "Vol_Chg": 0.0
+            },
+            "bullish_total": 0.14949177306914524,
+            "bearish_total": -0.4304746241254282,
+            "momentum_5d": -0.013545513282888888,
+            "momentum_20d": -0.08787278768793494,
+            "volatility_ratio": 0.43353112594926957,
+            "rsi": 28.970168161953595,
+            "base_rate": 0.57,
+            "final_score": 0.5,
+            "validation": {
+              "n_folds": 5,
+              "overall_accuracy": 0.5199999999999999,
+              "brier_score": 0.265838996950909,
+              "skill_score": -0.08461443020174442,
+              "model_reliable": false,
+              "raw_prediction": 0.45056139107888005,
+              "calibrated_prediction": 0.5
+            }
+          }
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "SHOP",
+      "screening_data": {
+        "ticker": "SHOP",
+        "market_cap": 219210809344,
+        "fcf_yield": 0,
+        "revenue_growth": 0.315,
+        "earnings_growth": -0.688,
+        "sector": "Technology",
+        "industry": "Software - Application"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 0,
+          "metrics": {
+            "total_score": 0,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": false,
+            "mid_trend": true,
+            "long_trend": true,
+            "vol_force": false,
+            "short_return": -0.7573546743543047,
+            "mid_return": 12.79809477744227,
+            "long_return": 4.496087343074007,
+            "trends_aligned": 2.0,
+            "trend_strength": 6.017178931623527,
+            "trend_quality": "DEVELOPING",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.5,
+          "breakdown": {
+            "importances": {
+              "Lag1": 0.3556841251331711,
+              "Lag2": 0.33613558399181737,
+              "Lag3": 0.30818029087501153,
+              "Vol_Chg": 0.0
+            },
+            "top_feature": "Lag1",
+            "feature_values": {
+              "Lag1": 0.008144024241169001,
+              "Lag2": -0.00047190368448501996,
+              "Lag3": -0.000825127548531257,
+              "Vol_Chg": 0.0
+            },
+            "signal_contributions": {
+              "Lag1": 0.2896700137283534,
+              "Lag2": -0.01586236205722625,
+              "Lag3": -0.0254288047915348,
+              "Vol_Chg": 0.0
+            },
+            "bullish_total": 0.2896700137283534,
+            "bearish_total": -0.04129116684876105,
+            "momentum_5d": -0.006988339719282255,
+            "momentum_20d": 0.061428360783411406,
+            "volatility_ratio": 0.3109673467264617,
+            "rsi": 64.84626714279509,
+            "base_rate": 0.51,
+            "final_score": 0.5,
+            "validation": {
+              "n_folds": 5,
+              "overall_accuracy": 0.57,
+              "brier_score": 0.2556605985590225,
+              "skill_score": -0.023051614472658466,
+              "model_reliable": false,
+              "raw_prediction": 0.3245341975375098,
+              "calibrated_prediction": 0.5
+            }
+          }
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "DASH",
+      "screening_data": {
+        "ticker": "DASH",
+        "market_cap": 100452827136,
+        "fcf_yield": 0,
+        "revenue_growth": 0.273,
+        "earnings_growth": 0.459,
+        "sector": "Consumer Cyclical",
+        "industry": "Internet Retail"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 0,
+          "metrics": {
+            "total_score": 0,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": false,
+            "mid_trend": true,
+            "long_trend": false,
+            "vol_force": false,
+            "short_return": -0.7748273958699259,
+            "mid_return": 13.371925891777803,
+            "long_return": -14.066069509910562,
+            "trends_aligned": 1.0,
+            "trend_strength": 9.404274265852763,
+            "trend_quality": "WEAK",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.5,
+          "breakdown": {
+            "importances": {
+              "Lag1": 0.2671273428884293,
+              "Lag2": 0.2709412261464296,
+              "Lag3": 0.46193143096514117,
+              "Vol_Chg": 0.0
+            },
+            "top_feature": "Lag3",
+            "feature_values": {
+              "Lag1": 0.008144442857590084,
+              "Lag2": -0.002750319716552374,
+              "Lag3": -0.009323523551862056,
+              "Vol_Chg": 0.0
+            },
+            "signal_contributions": {
+              "Lag1": 0.21756033798546853,
+              "Lag2": -0.07451749962974011,
+              "Lag3": -0.4306828575948835,
+              "Vol_Chg": 0.0
+            },
+            "bullish_total": 0.21756033798546853,
+            "bearish_total": -0.5052003572246236,
+            "momentum_5d": -0.005037321988393795,
+            "momentum_20d": 0.17492570984100775,
+            "volatility_ratio": 0.2923576651607649,
+            "rsi": 58.4371587079041,
+            "base_rate": 0.6,
+            "final_score": 0.5,
+            "validation": {
+              "n_folds": 5,
+              "overall_accuracy": 0.57,
+              "brier_score": 0.26560361465244386,
+              "skill_score": -0.10668172725739877,
+              "model_reliable": false,
+              "raw_prediction": 0.5857134368110583,
+              "calibrated_prediction": 0.5
+            }
+          }
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "UBER",
+      "screening_data": {
+        "ticker": "UBER",
+        "market_cap": 170816847872,
+        "fcf_yield": 0,
+        "revenue_growth": 0.204,
+        "earnings_growth": 1.585,
+        "sector": "Technology",
+        "industry": "Software - Application"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 30,
+          "metrics": {
+            "pe_discount": "47.3%",
+            "earnings_yield": "9.5%",
+            "total_score": 30,
+            "assessment": "FAIR VALUE"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": true,
+            "mid_trend": false,
+            "long_trend": false,
+            "vol_force": false,
+            "short_return": 0.8000254626106651,
+            "mid_return": -5.382807978529469,
+            "long_return": -15.206931534080926,
+            "trends_aligned": 1.0,
+            "trend_strength": 7.12992165840702,
+            "trend_quality": "WEAK",
+            "trend_accelerating": true
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.5,
+          "breakdown": {
+            "importances": {
+              "Lag1": 0.2812872817633687,
+              "Lag2": 0.3259462979449136,
+              "Lag3": 0.3927664202917177,
+              "Vol_Chg": 0.0
+            },
+            "top_feature": "Lag3",
+            "feature_values": {
+              "Lag1": 0.0013555219751473224,
+              "Lag2": 0.002223049307917613,
+              "Lag3": -0.003568802706172325,
+              "Vol_Chg": 0.0
+            },
+            "signal_contributions": {
+              "Lag1": 0.038129109175970295,
+              "Lag2": 0.07245946920647481,
+              "Lag3": -0.1401705863630699,
+              "Vol_Chg": 0.0
+            },
+            "bullish_total": 0.1105885783824451,
+            "bearish_total": -0.1401705863630699,
+            "momentum_5d": 0.032784079758968465,
+            "momentum_20d": -0.06431229166563168,
+            "volatility_ratio": 0.49858297569251797,
+            "rsi": 24.805888737748717,
+            "base_rate": 0.53,
+            "final_score": 0.5,
+            "validation": {
+              "n_folds": 5,
+              "overall_accuracy": 0.45999999999999996,
+              "brier_score": 0.2858598940496951,
+              "skill_score": -0.14757083073038135,
+              "model_reliable": false,
+              "raw_prediction": 0.4137566396032393,
+              "calibrated_prediction": 0.5
+            }
+          }
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "ABNB",
+      "screening_data": {
+        "ticker": "ABNB",
+        "market_cap": 83677306880,
+        "fcf_yield": 0,
+        "revenue_growth": 0.097,
+        "earnings_growth": 0.038,
+        "sector": "Consumer Cyclical",
+        "industry": "Travel Services"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 0,
+          "metrics": {
+            "total_score": 0,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": false,
+            "mid_trend": true,
+            "long_trend": true,
+            "vol_force": false,
+            "short_return": -0.2007987605785133,
+            "mid_return": 15.04629590978408,
+            "long_return": 13.687407805666329,
+            "trends_aligned": 2.0,
+            "trend_strength": 9.644834158676307,
+            "trend_quality": "DEVELOPING",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.5,
+          "breakdown": {
+            "importances": {
+              "Lag1": 0.37221585020385156,
+              "Lag2": 0.36060135248992714,
+              "Lag3": 0.26718279730622124,
+              "Vol_Chg": 0.0
+            },
+            "top_feature": "Lag1",
+            "feature_values": {
+              "Lag1": 0.0002925028898883575,
+              "Lag2": 0.0021246485051049646,
+              "Lag3": -0.003358827786261065,
+              "Vol_Chg": 0.0
+            },
+            "signal_contributions": {
+              "Lag1": 0.010887421184687855,
+              "Lag2": 0.0766151124506552,
+              "Lag3": -0.08974210036030938,
+              "Vol_Chg": 0.0
+            },
+            "bullish_total": 0.08750253363534306,
+            "bearish_total": -0.08974210036030938,
+            "momentum_5d": 0.01031197726972799,
+            "momentum_20d": 0.16826229205432353,
+            "volatility_ratio": 0.5141358966908517,
+            "rsi": 96.42060708590706,
+            "base_rate": 0.54,
+            "final_score": 0.5,
+            "validation": {
+              "n_folds": 5,
+              "overall_accuracy": 0.47000000000000003,
+              "brier_score": 0.2738992364898713,
+              "skill_score": -0.10265393067474182,
+              "model_reliable": false,
+              "raw_prediction": 0.5254054805174777,
+              "calibrated_prediction": 0.5
+            }
+          }
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "RBLX",
+      "screening_data": {
+        "ticker": "RBLX",
+        "market_cap": 57435054080,
+        "fcf_yield": 0,
+        "revenue_growth": 0.48,
+        "earnings_growth": 0,
+        "sector": "Communication Services",
+        "industry": "Electronic Gaming & Multimedia"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 10,
+          "metrics": {
+            "52w_position": "33.9% of range",
+            "total_score": 10,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": false,
+            "mid_trend": false,
+            "long_trend": false,
+            "vol_force": false,
+            "short_return": -0.18907831464280989,
+            "mid_return": -12.757227690040784,
+            "long_return": -33.30752683999676,
+            "trends_aligned": 0.0,
+            "trend_strength": 15.417944281560118,
+            "trend_quality": "BEARISH",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.5,
+          "breakdown": {
+            "importances": {
+              "Lag1": 0.35730130855009257,
+              "Lag2": 0.24172673288457286,
+              "Lag3": 0.4009719585653346,
+              "Vol_Chg": 0.0
+            },
+            "top_feature": "Lag3",
+            "feature_values": {
+              "Lag1": 0.0041524667646586355,
+              "Lag2": 0.010989003742727377,
+              "Lag3": -0.01207618263753496,
+              "Vol_Chg": 0.0
+            },
+            "signal_contributions": {
+              "Lag1": 0.14836818087232997,
+              "Lag2": 0.2656335972385832,
+              "Lag3": -0.48422106041650814,
+              "Vol_Chg": 0.0
+            },
+            "bullish_total": 0.4140017781109132,
+            "bearish_total": -0.48422106041650814,
+            "momentum_5d": -0.0014035329477357639,
+            "momentum_20d": -0.13895614017340718,
+            "volatility_ratio": 0.3993379842593823,
+            "rsi": 14.458995523756002,
+            "base_rate": 0.6000000000000001,
+            "final_score": 0.5,
+            "validation": {
+              "n_folds": 5,
+              "overall_accuracy": 0.61,
+              "brier_score": 0.2534853217888229,
+              "skill_score": -0.056188840346683255,
+              "model_reliable": false,
+              "raw_prediction": 0.6360049135672465,
+              "calibrated_prediction": 0.5
+            }
+          }
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "PATH",
+      "screening_data": {
+        "ticker": "PATH",
+        "market_cap": 8997164032,
+        "fcf_yield": 0,
+        "revenue_growth": 0.159,
+        "earnings_growth": 0,
+        "sector": "Technology",
+        "industry": "Software - Infrastructure"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 0,
+          "metrics": {
+            "total_score": 0,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": true,
+            "mid_trend": true,
+            "long_trend": true,
+            "vol_force": false,
+            "short_return": 0.7485029598166104,
+            "mid_return": 19.15723016504307,
+            "long_return": 30.426366360283374,
+            "trends_aligned": 3.0,
+            "trend_strength": 16.777366495047684,
+            "trend_quality": "STRONG",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.5,
+          "breakdown": {
+            "importances": {
+              "Lag1": 0.400614912391936,
+              "Lag2": 0.3347233627743681,
+              "Lag3": 0.26466172483369604,
+              "Vol_Chg": 0.0
+            },
+            "top_feature": "Lag1",
+            "feature_values": {
+              "Lag1": -0.018648001029701544,
+              "Lag2": 0.07518795779429466,
+              "Lag3": -0.044311418621889254,
+              "Vol_Chg": 0.0
+            },
+            "signal_contributions": {
+              "Lag1": -0.7470667298798617,
+              "Lag2": 2.5167166073043568,
+              "Lag3": -1.1727536482297167,
+              "Vol_Chg": 0.0
+            },
+            "bullish_total": 2.5167166073043568,
+            "bearish_total": -1.9198203781095784,
+            "momentum_5d": 0.04373448430537308,
+            "momentum_20d": 0.21392504904094833,
+            "volatility_ratio": 0.7346895214027666,
+            "rsi": 32.84876634472846,
+            "base_rate": 0.47000000000000003,
+            "final_score": 0.5,
+            "validation": {
+              "n_folds": 5,
+              "overall_accuracy": 0.47000000000000003,
+              "brier_score": 0.26894275111459254,
+              "skill_score": -0.07965777200572766,
+              "model_reliable": false,
+              "raw_prediction": 0.4938838319618266,
+              "calibrated_prediction": 0.5
+            }
+          }
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "BILL",
+      "screening_data": {
+        "ticker": "BILL",
+        "market_cap": 5540912640,
+        "fcf_yield": 0,
+        "revenue_growth": 0.104,
+        "earnings_growth": 0,
+        "sector": "Technology",
+        "industry": "Software - Application"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 30,
+          "metrics": {
+            "pb_ratio": "1.45",
+            "52w_position": "29.3% of range (DEEP VALUE)",
+            "total_score": 30,
+            "assessment": "FAIR VALUE"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": false,
+            "mid_trend": true,
+            "long_trend": true,
+            "vol_force": false,
+            "short_return": -1.6256944084341196,
+            "mid_return": 8.974740032926709,
+            "long_return": 3.5198699312675163,
+            "trends_aligned": 2.0,
+            "trend_strength": 4.706768124209448,
+            "trend_quality": "DEVELOPING",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.5,
+          "breakdown": {
+            "importances": {
+              "Lag1": 0.26091870911415166,
+              "Lag2": 0.4095856201471228,
+              "Lag3": 0.3294956707387256,
+              "Vol_Chg": 0.0
+            },
+            "top_feature": "Lag2",
+            "feature_values": {
+              "Lag1": 0.0,
+              "Lag2": 0.001087572508291057,
+              "Lag3": -0.017103204719432163,
+              "Vol_Chg": 0.0
+            },
+            "signal_contributions": {
+              "Lag1": 0.0,
+              "Lag2": 0.04454540602633544,
+              "Lag3": -0.5635431910811037,
+              "Vol_Chg": 0.0
+            },
+            "bullish_total": 0.04454540602633544,
+            "bearish_total": -0.5635431910811037,
+            "momentum_5d": -0.013620949788757164,
+            "momentum_20d": 0.10104680157991597,
+            "volatility_ratio": 0.5406909860046691,
+            "rsi": 55.1455629234336,
+            "base_rate": 0.51,
+            "final_score": 0.5,
+            "validation": {
+              "n_folds": 5,
+              "overall_accuracy": 0.5900000000000001,
+              "brier_score": 0.2576526260393846,
+              "skill_score": -0.031022912910293243,
+              "model_reliable": false,
+              "raw_prediction": 0.37903578204046173,
+              "calibrated_prediction": 0.5
+            }
+          }
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "UPST",
+      "screening_data": {
+        "ticker": "UPST",
+        "market_cap": 4549115392,
+        "fcf_yield": 0,
+        "revenue_growth": 0.653,
+        "earnings_growth": 0,
+        "sector": "Financial Services",
+        "industry": "Credit Services"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 20,
+          "metrics": {
+            "52w_position": "22.2% of range (DEEP VALUE)",
+            "total_score": 20,
+            "assessment": "FAIR VALUE"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": false,
+            "mid_trend": true,
+            "long_trend": false,
+            "vol_force": false,
+            "short_return": -4.121390439541194,
+            "mid_return": 5.6484412444808285,
+            "long_return": -10.007699874062126,
+            "trends_aligned": 1.0,
+            "trend_strength": 6.592510519361383,
+            "trend_quality": "WEAK",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.5,
+          "breakdown": {
+            "importances": {
+              "Lag1": 0.24408319030164813,
+              "Lag2": 0.3356854810117054,
+              "Lag3": 0.4202313286866465,
+              "Vol_Chg": 0.0
+            },
+            "top_feature": "Lag3",
+            "feature_values": {
+              "Lag1": -0.01555371175888709,
+              "Lag2": -0.014006698204514278,
+              "Lag3": 0.0027680606985049927,
+              "Vol_Chg": 0.0
+            },
+            "signal_contributions": {
+              "Lag1": -0.37963995871414197,
+              "Lag2": -0.47018452241681663,
+              "Lag3": 0.11632258252180398,
+              "Vol_Chg": 0.0
+            },
+            "bullish_total": 0.11632258252180398,
+            "bearish_total": -0.8498244811309585,
+            "momentum_5d": -0.017440677209360156,
+            "momentum_20d": 0.04003557103456856,
+            "volatility_ratio": 0.5516522618349802,
+            "rsi": 50.47051719279389,
+            "base_rate": 0.55,
+            "final_score": 0.5,
+            "validation": {
+              "n_folds": 5,
+              "overall_accuracy": 0.55,
+              "brier_score": 0.27378962279610614,
+              "skill_score": -0.10622069771912757,
+              "model_reliable": false,
+              "raw_prediction": 0.5072745934981877,
+              "calibrated_prediction": 0.5
+            }
+          }
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    },
+    {
+      "ticker": "OKTA",
+      "screening_data": {
+        "ticker": "OKTA",
+        "market_cap": 15605122048,
+        "fcf_yield": 0,
+        "revenue_growth": 0.116,
+        "earnings_growth": 1.56,
+        "sector": "Technology",
+        "industry": "Software - Infrastructure"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 20,
+          "metrics": {
+            "52w_position": "19.9% of range (DEEP VALUE)",
+            "total_score": 20,
+            "assessment": "FAIR VALUE"
+          }
+        },
+        "ricci": {
+          "cluster": []
+        },
+        "magnet": {
+          "pass": true,
+          "cluster_return": 0
+        },
+        "deltalag": {
+          "signal": 0.0,
+          "stability_bonus": 0
+        },
+        "mshgfn": {
+          "pass": false,
+          "trend_data": {
+            "short_trend": false,
+            "mid_trend": true,
+            "long_trend": false,
+            "vol_force": false,
+            "short_return": -3.177809687636124,
+            "mid_return": 9.189115699806782,
+            "long_return": -5.6269031577187985,
+            "trends_aligned": 1.0,
+            "trend_strength": 5.997942848387235,
+            "trend_quality": "WEAK",
+            "trend_accelerating": false
+          }
+        },
+        "dynamic_ml": {
+          "pass": false,
+          "confidence": 0.5,
+          "breakdown": {
+            "importances": {
+              "Lag1": 0.35334187147413576,
+              "Lag2": 0.3484719027668877,
+              "Lag3": 0.2981862257589765,
+              "Vol_Chg": 0.0
+            },
+            "top_feature": "Lag1",
+            "feature_values": {
+              "Lag1": 0.0024889831680312557,
+              "Lag2": -0.0075229978364249606,
+              "Lag3": -0.020673024327482414,
+              "Vol_Chg": 0.0
+            },
+            "signal_contributions": {
+              "Lag1": 0.08794619706597873,
+              "Lag2": -0.26215533705701854,
+              "Lag3": -0.6164411099235485,
+              "Vol_Chg": 0.0
+            },
+            "bullish_total": 0.08794619706597873,
+            "bearish_total": -0.878596446980567,
+            "momentum_5d": -0.0239429871688992,
+            "momentum_20d": 0.0961048204513737,
+            "volatility_ratio": 0.5910605824883245,
+            "rsi": 52.878075726536295,
+            "base_rate": 0.48,
+            "final_score": 0.5,
+            "validation": {
+              "n_folds": 5,
+              "overall_accuracy": 0.4800000000000001,
+              "brier_score": 0.27744989852990665,
+              "skill_score": -0.11157811866485923,
+              "model_reliable": false,
+              "raw_prediction": 0.42065149604169033,
+              "calibrated_prediction": 0.5
+            }
+          }
+        },
+        "ai_sentiment": {
+          "score": 0.0,
+          "analysis": {
+            "enabled": false
+          }
+        },
+        "monetary_policy": {
+          "sensitivity": "UNKNOWN",
+          "beta": 0.0
+        }
+      },
+      "technical_score": 0,
+      "position_size": 1.0,
+      "signal": "WATCHLIST"
+    }
+  ],
+  "rejected": [
+    {
+      "ticker": "SOFI",
+      "screening_data": {
+        "ticker": "SOFI",
+        "market_cap": 34000599040,
+        "fcf_yield": 0,
+        "revenue_growth": 0.378,
+        "earnings_growth": 1.059,
+        "sector": "Financial Services",
+        "industry": "Credit Services"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 0,
+          "metrics": {
+            "total_score": 0,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": [
+            "AFRM",
+            "HOOD"
+          ]
+        },
+        "magnet": {
+          "pass": false,
+          "cluster_return": -0.04135561589344028
+        }
+      },
+      "rejection_reason": "network_confirmation"
+    },
+    {
+      "ticker": "HOOD",
+      "screening_data": {
+        "ticker": "HOOD",
+        "market_cap": 105438887936,
+        "fcf_yield": 0,
+        "revenue_growth": 1.0,
+        "earnings_growth": 2.595,
+        "sector": "Financial Services",
+        "industry": "Capital Markets"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 0,
+          "metrics": {
+            "total_score": 0,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": [
+            "COIN",
+            "SOFI"
+          ]
+        },
+        "magnet": {
+          "pass": false,
+          "cluster_return": -0.04755674040078184
+        }
+      },
+      "rejection_reason": "network_confirmation"
+    },
+    {
+      "ticker": "COIN",
+      "screening_data": {
+        "ticker": "COIN",
+        "market_cap": 63415377920,
+        "fcf_yield": 0,
+        "revenue_growth": 0.589,
+        "earnings_growth": 4.306,
+        "sector": "Financial Services",
+        "industry": "Financial Data & Stock Exchanges"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 10,
+          "metrics": {
+            "52w_position": "31.2% of range",
+            "total_score": 10,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": [
+            "HOOD"
+          ]
+        },
+        "magnet": {
+          "pass": false,
+          "cluster_return": -0.04175860501477591
+        }
+      },
+      "rejection_reason": "network_confirmation"
+    },
+    {
+      "ticker": "CRWD",
+      "screening_data": {
+        "ticker": "CRWD",
+        "market_cap": 120970698752,
+        "fcf_yield": 0,
+        "revenue_growth": 0.222,
+        "earnings_growth": 0,
+        "sector": "Technology",
+        "industry": "Software - Infrastructure"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 0,
+          "metrics": {
+            "total_score": 0,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": [
+            "ZS",
+            "NET"
+          ]
+        },
+        "magnet": {
+          "pass": false,
+          "cluster_return": -0.01004353874414654
+        }
+      },
+      "rejection_reason": "network_confirmation"
+    },
+    {
+      "ticker": "AFRM",
+      "screening_data": {
+        "ticker": "AFRM",
+        "market_cap": 24884250624,
+        "fcf_yield": 0,
+        "revenue_growth": 0.336,
+        "earnings_growth": 0,
+        "sector": "Technology",
+        "industry": "Software - Infrastructure"
+      },
+      "agents": {
+        "tepper": {
+          "pass": false,
+          "implied_growth": null
+        },
+        "value_score": {
+          "score": 0,
+          "metrics": {
+            "total_score": 0,
+            "assessment": "OVERVALUED"
+          }
+        },
+        "ricci": {
+          "cluster": [
+            "SOFI"
+          ]
+        },
+        "magnet": {
+          "pass": false,
+          "cluster_return": -0.013894005953019817
+        }
+      },
+      "rejection_reason": "network_confirmation"
+    }
+  ],
+  "market_conditions": {
+    "position_size": 1.0,
+    "status": "FULL"
+  },
+  "distributional_risk": {
+    "regime": "NORMAL",
+    "metrics": {
+      "kurtosis": 0.14404104445083465,
+      "skewness": -0.10722951642627411,
+      "cs_volatility": 0.005961401556278011,
+      "kurtosis_trend": -1.130360363730413,
+      "risk_regime": "NORMAL",
+      "sector_metrics": {}
+    }
+  }
+}
