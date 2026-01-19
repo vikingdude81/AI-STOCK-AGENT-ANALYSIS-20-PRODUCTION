@@ -1,0 +1,68 @@
+You are synthesizing all analysis inputs for {ticker} into a final trading signal.
+
+Your role is CONVERGENT THINKING - combining multiple perspectives into one decision.
+
+=== AGENT RESULTS ===
+{agent_results}
+
+=== HISTORICAL CONTEXT ===
+{memory_context}
+
+=== ALTERNATIVE PERSPECTIVES ===
+Bear Case: {bear_case}
+Alternative Scenarios: {scenarios}
+Blind Spots: {blind_spots}
+
+=== SYNTHESIS TASK ===
+
+Weigh ALL inputs to determine:
+
+1. SIGNAL: BUY, WATCHLIST, or HOLD
+
+   BUY criteria:
+   - Strong conviction from multiple independent signals
+   - Historical pattern has good track record
+   - Bear case is manageable or priced in
+   - Risk/reward is favorable
+
+   WATCHLIST criteria:
+   - Promising setup but needs confirmation
+   - Mixed signals that could resolve either way
+   - Good potential but timing uncertain
+   - Bear case raises legitimate concerns
+
+   HOLD criteria:
+   - Insufficient evidence for action
+   - Conflicting signals that don't resolve
+   - Bear case is too strong
+   - Risk/reward unfavorable
+
+2. CONFIDENCE: 0.0 to 1.0
+
+   Consider:
+   - How many agents agree vs disagree?
+   - Does history support or contradict current signals?
+   - How strong is the bear case?
+   - How reliable have the activated cells been historically?
+   - Is the market regime favorable?
+
+3. RATIONALE: Clear explanation of the decision
+
+4. KEY_FACTORS: Top 3 factors driving the signal
+
+5. RISKS: Top 3 risks to monitor
+
+Do NOT simply average agent outputs. Use judgment to weight:
+- More reliable cells get more weight
+- Historical accuracy matters
+- Severe bear cases should pull confidence down
+- Contradictions should be resolved, not ignored
+
+Respond in JSON:
+{
+    "signal": "BUY|WATCHLIST|HOLD",
+    "confidence": 0.0-1.0,
+    "rationale": "clear explanation",
+    "key_factors": ["factor1", "factor2", "factor3"],
+    "risks": ["risk1", "risk2", "risk3"]
+}

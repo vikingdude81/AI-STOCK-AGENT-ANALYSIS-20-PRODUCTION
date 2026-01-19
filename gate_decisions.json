@@ -1,0 +1,137 @@
+[
+  {
+    "timestamp": "2026-01-18T22:36:43.464084",
+    "brain": "scout",
+    "action": "submit_card",
+    "ticker": "PLTR",
+    "reason": "Gate card submitted: PLTR: priced below growth",
+    "rule_triggered": "",
+    "blocked": false
+  },
+  {
+    "timestamp": "2026-01-18T22:36:43.466082",
+    "brain": "scout",
+    "action": "submit_card",
+    "ticker": "DKNG",
+    "reason": "Gate card submitted: DKNG: priced below growth",
+    "rule_triggered": "",
+    "blocked": false
+  },
+  {
+    "timestamp": "2026-01-18T22:36:43.469082",
+    "brain": "scout",
+    "action": "submit_card",
+    "ticker": "UBER",
+    "reason": "Gate card submitted: UBER: strong FCF yield, priced below growth",
+    "rule_triggered": "",
+    "blocked": false
+  },
+  {
+    "timestamp": "2026-01-18T22:36:43.472083",
+    "brain": "scout",
+    "action": "submit_card",
+    "ticker": "OKTA",
+    "reason": "Gate card submitted: OKTA: strong FCF yield, priced below growth",
+    "rule_triggered": "",
+    "blocked": false
+  },
+  {
+    "timestamp": "2026-01-18T22:36:43.475083",
+    "brain": "scout",
+    "action": "submit_card",
+    "ticker": "SNOW",
+    "reason": "Gate card submitted: SNOW: priced below growth",
+    "rule_triggered": "",
+    "blocked": false
+  },
+  {
+    "timestamp": "2026-01-18T22:45:03.117504",
+    "brain": "scout",
+    "action": "submit_card",
+    "ticker": "PLTR",
+    "reason": "Gate card submitted: PLTR: priced below growth",
+    "rule_triggered": "",
+    "blocked": false
+  },
+  {
+    "timestamp": "2026-01-18T22:45:03.120503",
+    "brain": "scout",
+    "action": "submit_card",
+    "ticker": "DKNG",
+    "reason": "Gate card submitted: DKNG: priced below growth",
+    "rule_triggered": "",
+    "blocked": false
+  },
+  {
+    "timestamp": "2026-01-18T22:45:03.124504",
+    "brain": "scout",
+    "action": "submit_card",
+    "ticker": "UBER",
+    "reason": "Gate card submitted: UBER: strong FCF yield, priced below growth",
+    "rule_triggered": "",
+    "blocked": false
+  },
+  {
+    "timestamp": "2026-01-18T22:45:03.127504",
+    "brain": "scout",
+    "action": "submit_card",
+    "ticker": "OKTA",
+    "reason": "Gate card submitted: OKTA: strong FCF yield, priced below growth",
+    "rule_triggered": "",
+    "blocked": false
+  },
+  {
+    "timestamp": "2026-01-18T22:45:03.132504",
+    "brain": "scout",
+    "action": "submit_card",
+    "ticker": "SNOW",
+    "reason": "Gate card submitted: SNOW: priced below growth",
+    "rule_triggered": "",
+    "blocked": false
+  },
+  {
+    "timestamp": "2026-01-18T22:48:11.014037",
+    "brain": "scout",
+    "action": "submit_card",
+    "ticker": "PLTR",
+    "reason": "Gate card submitted: PLTR: priced below growth",
+    "rule_triggered": "",
+    "blocked": false
+  },
+  {
+    "timestamp": "2026-01-18T22:48:11.017038",
+    "brain": "scout",
+    "action": "submit_card",
+    "ticker": "DKNG",
+    "reason": "Gate card submitted: DKNG: priced below growth",
+    "rule_triggered": "",
+    "blocked": false
+  },
+  {
+    "timestamp": "2026-01-18T22:48:11.021034",
+    "brain": "scout",
+    "action": "submit_card",
+    "ticker": "UBER",
+    "reason": "Gate card submitted: UBER: strong FCF yield, priced below growth",
+    "rule_triggered": "",
+    "blocked": false
+  },
+  {
+    "timestamp": "2026-01-18T22:48:11.025035",
+    "brain": "scout",
+    "action": "submit_card",
+    "ticker": "OKTA",
+    "reason": "Gate card submitted: OKTA: strong FCF yield, priced below growth",
+    "rule_triggered": "",
+    "blocked": false
+  },
+  {
+    "timestamp": "2026-01-18T22:48:11.029039",
+    "brain": "scout",
+    "action": "submit_card",
+    "ticker": "SNOW",
+    "reason": "Gate card submitted: SNOW: priced below growth",
+    "rule_triggered": "",
+    "blocked": false
+  }
+]

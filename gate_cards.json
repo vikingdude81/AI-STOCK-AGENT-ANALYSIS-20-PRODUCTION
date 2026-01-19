@@ -1,0 +1,857 @@
+[
+  {
+    "id": "3bd3a6bc6911",
+    "ticker": "PLTR",
+    "created_at": "2026-01-18T22:36:43.463085",
+    "thesis": "PLTR: priced below growth",
+    "invalidation": "trend reversal on 3 timeframes",
+    "entry_trigger": "Price holds above 20d MA, volume confirms",
+    "exit_trigger": "20% gain OR invalidation triggered OR 10 days",
+    "max_risk_dollars": 0.0,
+    "max_risk_percent": 2.0,
+    "time_horizon_days": 10,
+    "suggested_structure": "shares",
+    "bucket": "expedition",
+    "confidence_score": 0.35,
+    "agent_scores": {
+      "alchemy": {
+        "passed": true,
+        "fcf_yield": 0.28961258927254663,
+        "market_cap": 407496097792
+      },
+      "tepper": {
+        "passed": false,
+        "implied_growth": 0,
+        "metrics": {}
+      },
+      "value": {
+        "score": 0,
+        "details": {}
+      },
+      "ricci": {
+        "cluster": []
+      },
+      "magnet": {
+        "passed": true,
+        "direction": "neutral",
+        "momentum": 0
+      },
+      "timing": {
+        "passed": false,
+        "data": {}
+      },
+      "ml": {
+        "passed": true,
+        "probability": 0.5,
+        "data": {
+          "error": "'dict' object has no attribute 'price_data'"
+        }
+      }
+    },
+    "status": "pending",
+    "approved_at": null,
+    "approved_by": "",
+    "rejection_reason": "",
+    "executed_at": null,
+    "execution_price": 0.0,
+    "position_id": ""
+  },
+  {
+    "id": "bf843e0ee929",
+    "ticker": "DKNG",
+    "created_at": "2026-01-18T22:36:43.463085",
+    "thesis": "DKNG: priced below growth",
+    "invalidation": "trend reversal on 3 timeframes",
+    "entry_trigger": "Price holds above 20d MA, volume confirms",
+    "exit_trigger": "20% gain OR invalidation triggered OR 10 days",
+    "max_risk_dollars": 0.0,
+    "max_risk_percent": 2.0,
+    "time_horizon_days": 10,
+    "suggested_structure": "shares",
+    "bucket": "expedition",
+    "confidence_score": 0.35,
+    "agent_scores": {
+      "alchemy": {
+        "passed": true,
+        "fcf_yield": 2.6810042832792744,
+        "market_cap": 16237338624
+      },
+      "tepper": {
+        "passed": false,
+        "implied_growth": 0,
+        "metrics": {}
+      },
+      "value": {
+        "score": 0,
+        "details": {}
+      },
+      "ricci": {
+        "cluster": []
+      },
+      "magnet": {
+        "passed": true,
+        "direction": "neutral",
+        "momentum": 0
+      },
+      "timing": {
+        "passed": false,
+        "data": {}
+      },
+      "ml": {
+        "passed": true,
+        "probability": 0.5,
+        "data": {
+          "error": "'dict' object has no attribute 'price_data'"
+        }
+      }
+    },
+    "status": "pending",
+    "approved_at": null,
+    "approved_by": "",
+    "rejection_reason": "",
+    "executed_at": null,
+    "execution_price": 0.0,
+    "position_id": ""
+  },
+  {
+    "id": "a593452a3423",
+    "ticker": "UBER",
+    "created_at": "2026-01-18T22:36:43.463085",
+    "thesis": "UBER: strong FCF yield, priced below growth",
+    "invalidation": "trend reversal on 3 timeframes",
+    "entry_trigger": "Price holds above 20d MA, volume confirms",
+    "exit_trigger": "20% gain OR invalidation triggered OR 10 days",
+    "max_risk_dollars": 0.0,
+    "max_risk_percent": 2.0,
+    "time_horizon_days": 10,
+    "suggested_structure": "shares",
+    "bucket": "expedition",
+    "confidence_score": 0.35,
+    "agent_scores": {
+      "alchemy": {
+        "passed": true,
+        "fcf_yield": 3.835807013588382,
+        "market_cap": 176947773440
+      },
+      "tepper": {
+        "passed": false,
+        "implied_growth": 0,
+        "metrics": {}
+      },
+      "value": {
+        "score": 0,
+        "details": {}
+      },
+      "ricci": {
+        "cluster": []
+      },
+      "magnet": {
+        "passed": true,
+        "direction": "neutral",
+        "momentum": 0
+      },
+      "timing": {
+        "passed": false,
+        "data": {}
+      },
+      "ml": {
+        "passed": true,
+        "probability": 0.5,
+        "data": {
+          "error": "'dict' object has no attribute 'price_data'"
+        }
+      }
+    },
+    "status": "pending",
+    "approved_at": null,
+    "approved_by": "",
+    "rejection_reason": "",
+    "executed_at": null,
+    "execution_price": 0.0,
+    "position_id": ""
+  },
+  {
+    "id": "83b730f60575",
+    "ticker": "OKTA",
+    "created_at": "2026-01-18T22:36:43.463085",
+    "thesis": "OKTA: strong FCF yield, priced below growth",
+    "invalidation": "trend reversal on 3 timeframes",
+    "entry_trigger": "Price holds above 20d MA, volume confirms",
+    "exit_trigger": "20% gain OR invalidation triggered OR 10 days",
+    "max_risk_dollars": 0.0,
+    "max_risk_percent": 2.0,
+    "time_horizon_days": 10,
+    "suggested_structure": "shares",
+    "bucket": "expedition",
+    "confidence_score": 0.35,
+    "agent_scores": {
+      "alchemy": {
+        "passed": true,
+        "fcf_yield": 6.066108190526726,
+        "market_cap": 15870966784
+      },
+      "tepper": {
+        "passed": false,
+        "implied_growth": 0,
+        "metrics": {}
+      },
+      "value": {
+        "score": 0,
+        "details": {}
+      },
+      "ricci": {
+        "cluster": []
+      },
+      "magnet": {
+        "passed": true,
+        "direction": "neutral",
+        "momentum": 0
+      },
+      "timing": {
+        "passed": false,
+        "data": {}
+      },
+      "ml": {
+        "passed": true,
+        "probability": 0.5,
+        "data": {
+          "error": "'dict' object has no attribute 'price_data'"
+        }
+      }
+    },
+    "status": "pending",
+    "approved_at": null,
+    "approved_by": "",
+    "rejection_reason": "",
+    "executed_at": null,
+    "execution_price": 0.0,
+    "position_id": ""
+  },
+  {
+    "id": "2e272ba10d06",
+    "ticker": "SNOW",
+    "created_at": "2026-01-18T22:36:43.464084",
+    "thesis": "SNOW: priced below growth",
+    "invalidation": "trend reversal on 3 timeframes",
+    "entry_trigger": "Price holds above 20d MA, volume confirms",
+    "exit_trigger": "20% gain OR invalidation triggered OR 10 days",
+    "max_risk_dollars": 0.0,
+    "max_risk_percent": 2.0,
+    "time_horizon_days": 10,
+    "suggested_structure": "shares",
+    "bucket": "expedition",
+    "confidence_score": 0.35,
+    "agent_scores": {
+      "alchemy": {
+        "passed": true,
+        "fcf_yield": 1.7849606786047163,
+        "market_cap": 71992041472
+      },
+      "tepper": {
+        "passed": false,
+        "implied_growth": 0,
+        "metrics": {}
+      },
+      "value": {
+        "score": 0,
+        "details": {}
+      },
+      "ricci": {
+        "cluster": []
+      },
+      "magnet": {
+        "passed": true,
+        "direction": "neutral",
+        "momentum": 0
+      },
+      "timing": {
+        "passed": false,
+        "data": {}
+      },
+      "ml": {
+        "passed": true,
+        "probability": 0.5,
+        "data": {
+          "error": "'dict' object has no attribute 'price_data'"
+        }
+      }
+    },
+    "status": "pending",
+    "approved_at": null,
+    "approved_by": "",
+    "rejection_reason": "",
+    "executed_at": null,
+    "execution_price": 0.0,
+    "position_id": ""
+  },
+  {
+    "id": "3bd3a6bc6911",
+    "ticker": "PLTR",
+    "created_at": "2026-01-18T22:45:03.116504",
+    "thesis": "PLTR: priced below growth",
+    "invalidation": "trend reversal on 3 timeframes",
+    "entry_trigger": "Price holds above 20d MA, volume confirms",
+    "exit_trigger": "20% gain OR invalidation triggered OR 10 days",
+    "max_risk_dollars": 0.0,
+    "max_risk_percent": 2.0,
+    "time_horizon_days": 10,
+    "suggested_structure": "shares",
+    "bucket": "expedition",
+    "confidence_score": 0.35,
+    "agent_scores": {
+      "alchemy": {
+        "passed": true,
+        "fcf_yield": 0.28961258927254663,
+        "market_cap": 407496097792
+      },
+      "tepper": {
+        "passed": false,
+        "implied_growth": 0,
+        "metrics": {}
+      },
+      "value": {
+        "score": 0,
+        "details": {}
+      },
+      "ricci": {
+        "cluster": []
+      },
+      "magnet": {
+        "passed": true,
+        "direction": "neutral",
+        "momentum": 0
+      },
+      "timing": {
+        "passed": false,
+        "data": {}
+      },
+      "ml": {
+        "passed": true,
+        "probability": 0.5,
+        "data": {
+          "error": "'dict' object has no attribute 'price_data'"
+        }
+      }
+    },
+    "status": "pending",
+    "approved_at": null,
+    "approved_by": "",
+    "rejection_reason": "",
+    "executed_at": null,
+    "execution_price": 0.0,
+    "position_id": ""
+  },
+  {
+    "id": "bf843e0ee929",
+    "ticker": "DKNG",
+    "created_at": "2026-01-18T22:45:03.116504",
+    "thesis": "DKNG: priced below growth",
+    "invalidation": "trend reversal on 3 timeframes",
+    "entry_trigger": "Price holds above 20d MA, volume confirms",
+    "exit_trigger": "20% gain OR invalidation triggered OR 10 days",
+    "max_risk_dollars": 0.0,
+    "max_risk_percent": 2.0,
+    "time_horizon_days": 10,
+    "suggested_structure": "shares",
+    "bucket": "expedition",
+    "confidence_score": 0.35,
+    "agent_scores": {
+      "alchemy": {
+        "passed": true,
+        "fcf_yield": 2.6810042832792744,
+        "market_cap": 16237338624
+      },
+      "tepper": {
+        "passed": false,
+        "implied_growth": 0,
+        "metrics": {}
+      },
+      "value": {
+        "score": 0,
+        "details": {}
+      },
+      "ricci": {
+        "cluster": []
+      },
+      "magnet": {
+        "passed": true,
+        "direction": "neutral",
+        "momentum": 0
+      },
+      "timing": {
+        "passed": false,
+        "data": {}
+      },
+      "ml": {
+        "passed": true,
+        "probability": 0.5,
+        "data": {
+          "error": "'dict' object has no attribute 'price_data'"
+        }
+      }
+    },
+    "status": "pending",
+    "approved_at": null,
+    "approved_by": "",
+    "rejection_reason": "",
+    "executed_at": null,
+    "execution_price": 0.0,
+    "position_id": ""
+  },
+  {
+    "id": "a593452a3423",
+    "ticker": "UBER",
+    "created_at": "2026-01-18T22:45:03.117504",
+    "thesis": "UBER: strong FCF yield, priced below growth",
+    "invalidation": "trend reversal on 3 timeframes",
+    "entry_trigger": "Price holds above 20d MA, volume confirms",
+    "exit_trigger": "20% gain OR invalidation triggered OR 10 days",
+    "max_risk_dollars": 0.0,
+    "max_risk_percent": 2.0,
+    "time_horizon_days": 10,
+    "suggested_structure": "shares",
+    "bucket": "expedition",
+    "confidence_score": 0.35,
+    "agent_scores": {
+      "alchemy": {
+        "passed": true,
+        "fcf_yield": 3.835807013588382,
+        "market_cap": 176947773440
+      },
+      "tepper": {
+        "passed": false,
+        "implied_growth": 0,
+        "metrics": {}
+      },
+      "value": {
+        "score": 0,
+        "details": {}
+      },
+      "ricci": {
+        "cluster": []
+      },
+      "magnet": {
+        "passed": true,
+        "direction": "neutral",
+        "momentum": 0
+      },
+      "timing": {
+        "passed": false,
+        "data": {}
+      },
+      "ml": {
+        "passed": true,
+        "probability": 0.5,
+        "data": {
+          "error": "'dict' object has no attribute 'price_data'"
+        }
+      }
+    },
+    "status": "pending",
+    "approved_at": null,
+    "approved_by": "",
+    "rejection_reason": "",
+    "executed_at": null,
+    "execution_price": 0.0,
+    "position_id": ""
+  },
+  {
+    "id": "83b730f60575",
+    "ticker": "OKTA",
+    "created_at": "2026-01-18T22:45:03.117504",
+    "thesis": "OKTA: strong FCF yield, priced below growth",
+    "invalidation": "trend reversal on 3 timeframes",
+    "entry_trigger": "Price holds above 20d MA, volume confirms",
+    "exit_trigger": "20% gain OR invalidation triggered OR 10 days",
+    "max_risk_dollars": 0.0,
+    "max_risk_percent": 2.0,
+    "time_horizon_days": 10,
+    "suggested_structure": "shares",
+    "bucket": "expedition",
+    "confidence_score": 0.35,
+    "agent_scores": {
+      "alchemy": {
+        "passed": true,
+        "fcf_yield": 6.066108190526726,
+        "market_cap": 15870966784
+      },
+      "tepper": {
+        "passed": false,
+        "implied_growth": 0,
+        "metrics": {}
+      },
+      "value": {
+        "score": 0,
+        "details": {}
+      },
+      "ricci": {
+        "cluster": []
+      },
+      "magnet": {
+        "passed": true,
+        "direction": "neutral",
+        "momentum": 0
+      },
+      "timing": {
+        "passed": false,
+        "data": {}
+      },
+      "ml": {
+        "passed": true,
+        "probability": 0.5,
+        "data": {
+          "error": "'dict' object has no attribute 'price_data'"
+        }
+      }
+    },
+    "status": "pending",
+    "approved_at": null,
+    "approved_by": "",
+    "rejection_reason": "",
+    "executed_at": null,
+    "execution_price": 0.0,
+    "position_id": ""
+  },
+  {
+    "id": "2e272ba10d06",
+    "ticker": "SNOW",
+    "created_at": "2026-01-18T22:45:03.117504",
+    "thesis": "SNOW: priced below growth",
+    "invalidation": "trend reversal on 3 timeframes",
+    "entry_trigger": "Price holds above 20d MA, volume confirms",
+    "exit_trigger": "20% gain OR invalidation triggered OR 10 days",
+    "max_risk_dollars": 0.0,
+    "max_risk_percent": 2.0,
+    "time_horizon_days": 10,
+    "suggested_structure": "shares",
+    "bucket": "expedition",
+    "confidence_score": 0.35,
+    "agent_scores": {
+      "alchemy": {
+        "passed": true,
+        "fcf_yield": 1.7849606786047163,
+        "market_cap": 71992041472
+      },
+      "tepper": {
+        "passed": false,
+        "implied_growth": 0,
+        "metrics": {}
+      },
+      "value": {
+        "score": 0,
+        "details": {}
+      },
+      "ricci": {
+        "cluster": []
+      },
+      "magnet": {
+        "passed": true,
+        "direction": "neutral",
+        "momentum": 0
+      },
+      "timing": {
+        "passed": false,
+        "data": {}
+      },
+      "ml": {
+        "passed": true,
+        "probability": 0.5,
+        "data": {
+          "error": "'dict' object has no attribute 'price_data'"
+        }
+      }
+    },
+    "status": "pending",
+    "approved_at": null,
+    "approved_by": "",
+    "rejection_reason": "",
+    "executed_at": null,
+    "execution_price": 0.0,
+    "position_id": ""
+  },
+  {
+    "id": "3bd3a6bc6911",
+    "ticker": "PLTR",
+    "created_at": "2026-01-18T22:48:11.010034",
+    "thesis": "PLTR: priced below growth",
+    "invalidation": "trend reversal on 3 timeframes",
+    "entry_trigger": "Price holds above 20d MA, volume confirms",
+    "exit_trigger": "20% gain OR invalidation triggered OR 10 days",
+    "max_risk_dollars": 0.0,
+    "max_risk_percent": 2.0,
+    "time_horizon_days": 10,
+    "suggested_structure": "shares",
+    "bucket": "expedition",
+    "confidence_score": 0.35,
+    "agent_scores": {
+      "alchemy": {
+        "passed": true,
+        "fcf_yield": 0.28961258927254663,
+        "market_cap": 407496097792
+      },
+      "tepper": {
+        "passed": false,
+        "implied_growth": 0,
+        "metrics": {}
+      },
+      "value": {
+        "score": 0,
+        "details": {}
+      },
+      "ricci": {
+        "cluster": []
+      },
+      "magnet": {
+        "passed": true,
+        "direction": "neutral",
+        "momentum": 0
+      },
+      "timing": {
+        "passed": false,
+        "data": {}
+      },
+      "ml": {
+        "passed": true,
+        "probability": 0.5,
+        "data": {
+          "error": "'dict' object has no attribute 'price_data'"
+        }
+      }
+    },
+    "status": "pending",
+    "approved_at": null,
+    "approved_by": "",
+    "rejection_reason": "",
+    "executed_at": null,
+    "execution_price": 0.0,
+    "position_id": ""
+  },
+  {
+    "id": "bf843e0ee929",
+    "ticker": "DKNG",
+    "created_at": "2026-01-18T22:48:11.011038",
+    "thesis": "DKNG: priced below growth",
+    "invalidation": "trend reversal on 3 timeframes",
+    "entry_trigger": "Price holds above 20d MA, volume confirms",
+    "exit_trigger": "20% gain OR invalidation triggered OR 10 days",
+    "max_risk_dollars": 0.0,
+    "max_risk_percent": 2.0,
+    "time_horizon_days": 10,
+    "suggested_structure": "shares",
+    "bucket": "expedition",
+    "confidence_score": 0.35,
+    "agent_scores": {
+      "alchemy": {
+        "passed": true,
+        "fcf_yield": 2.6810042832792744,
+        "market_cap": 16237338624
+      },
+      "tepper": {
+        "passed": false,
+        "implied_growth": 0,
+        "metrics": {}
+      },
+      "value": {
+        "score": 0,
+        "details": {}
+      },
+      "ricci": {
+        "cluster": []
+      },
+      "magnet": {
+        "passed": true,
+        "direction": "neutral",
+        "momentum": 0
+      },
+      "timing": {
+        "passed": false,
+        "data": {}
+      },
+      "ml": {
+        "passed": true,
+        "probability": 0.5,
+        "data": {
+          "error": "'dict' object has no attribute 'price_data'"
+        }
+      }
+    },
+    "status": "pending",
+    "approved_at": null,
+    "approved_by": "",
+    "rejection_reason": "",
+    "executed_at": null,
+    "execution_price": 0.0,
+    "position_id": ""
+  },
+  {
+    "id": "a593452a3423",
+    "ticker": "UBER",
+    "created_at": "2026-01-18T22:48:11.011038",
+    "thesis": "UBER: strong FCF yield, priced below growth",
+    "invalidation": "trend reversal on 3 timeframes",
+    "entry_trigger": "Price holds above 20d MA, volume confirms",
+    "exit_trigger": "20% gain OR invalidation triggered OR 10 days",
+    "max_risk_dollars": 0.0,
+    "max_risk_percent": 2.0,
+    "time_horizon_days": 10,
+    "suggested_structure": "shares",
+    "bucket": "expedition",
+    "confidence_score": 0.35,
+    "agent_scores": {
+      "alchemy": {
+        "passed": true,
+        "fcf_yield": 3.835807013588382,
+        "market_cap": 176947773440
+      },
+      "tepper": {
+        "passed": false,
+        "implied_growth": 0,
+        "metrics": {}
+      },
+      "value": {
+        "score": 0,
+        "details": {}
+      },
+      "ricci": {
+        "cluster": []
+      },
+      "magnet": {
+        "passed": true,
+        "direction": "neutral",
+        "momentum": 0
+      },
+      "timing": {
+        "passed": false,
+        "data": {}
+      },
+      "ml": {
+        "passed": true,
+        "probability": 0.5,
+        "data": {
+          "error": "'dict' object has no attribute 'price_data'"
+        }
+      }
+    },
+    "status": "pending",
+    "approved_at": null,
+    "approved_by": "",
+    "rejection_reason": "",
+    "executed_at": null,
+    "execution_price": 0.0,
+    "position_id": ""
+  },
+  {
+    "id": "83b730f60575",
+    "ticker": "OKTA",
+    "created_at": "2026-01-18T22:48:11.012038",
+    "thesis": "OKTA: strong FCF yield, priced below growth",
+    "invalidation": "trend reversal on 3 timeframes",
+    "entry_trigger": "Price holds above 20d MA, volume confirms",
+    "exit_trigger": "20% gain OR invalidation triggered OR 10 days",
+    "max_risk_dollars": 0.0,
+    "max_risk_percent": 2.0,
+    "time_horizon_days": 10,
+    "suggested_structure": "shares",
+    "bucket": "expedition",
+    "confidence_score": 0.35,
+    "agent_scores": {
+      "alchemy": {
+        "passed": true,
+        "fcf_yield": 6.066108190526726,
+        "market_cap": 15870966784
+      },
+      "tepper": {
+        "passed": false,
+        "implied_growth": 0,
+        "metrics": {}
+      },
+      "value": {
+        "score": 0,
+        "details": {}
+      },
+      "ricci": {
+        "cluster": []
+      },
+      "magnet": {
+        "passed": true,
+        "direction": "neutral",
+        "momentum": 0
+      },
+      "timing": {
+        "passed": false,
+        "data": {}
+      },
+      "ml": {
+        "passed": true,
+        "probability": 0.5,
+        "data": {
+          "error": "'dict' object has no attribute 'price_data'"
+        }
+      }
+    },
+    "status": "pending",
+    "approved_at": null,
+    "approved_by": "",
+    "rejection_reason": "",
+    "executed_at": null,
+    "execution_price": 0.0,
+    "position_id": ""
+  },
+  {
+    "id": "2e272ba10d06",
+    "ticker": "SNOW",
+    "created_at": "2026-01-18T22:48:11.013036",
+    "thesis": "SNOW: priced below growth",
+    "invalidation": "trend reversal on 3 timeframes",
+    "entry_trigger": "Price holds above 20d MA, volume confirms",
+    "exit_trigger": "20% gain OR invalidation triggered OR 10 days",
+    "max_risk_dollars": 0.0,
+    "max_risk_percent": 2.0,
+    "time_horizon_days": 10,
+    "suggested_structure": "shares",
+    "bucket": "expedition",
+    "confidence_score": 0.35,
+    "agent_scores": {
+      "alchemy": {
+        "passed": true,
+        "fcf_yield": 1.7849606786047163,
+        "market_cap": 71992041472
+      },
+      "tepper": {
+        "passed": false,
+        "implied_growth": 0,
+        "metrics": {}
+      },
+      "value": {
+        "score": 0,
+        "details": {}
+      },
+      "ricci": {
+        "cluster": []
+      },
+      "magnet": {
+        "passed": true,
+        "direction": "neutral",
+        "momentum": 0
+      },
+      "timing": {
+        "passed": false,
+        "data": {}
+      },
+      "ml": {
+        "passed": true,
+        "probability": 0.5,
+        "data": {
+          "error": "'dict' object has no attribute 'price_data'"
+        }
+      }
+    },
+    "status": "pending",
+    "approved_at": null,
+    "approved_by": "",
+    "rejection_reason": "",
+    "executed_at": null,
+    "execution_price": 0.0,
+    "position_id": ""
+  }
+]

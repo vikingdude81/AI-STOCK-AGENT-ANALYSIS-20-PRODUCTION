@@ -1,0 +1,111 @@
+# Guilford Lattice Framework Configuration
+
+ollama:
+  # Your 32B model name (change this to your actual local Ollama model)
+  model: "llama3.2"  # Replace with your actual Ollama model name
+  host: "http://localhost:11434"
+  
+  # Timeout settings (seconds)
+  timeout: 120
+  
+  # Generation parameters
+  temperature: 0.7
+  top_p: 0.9
+  
+memory:
+  # SQLite database for structured data
+  db_path: "./data/lattice_memory.db"
+  
+  # ChromaDB for vector storage
+  vector_db_path: "./data/chroma"
+  
+  # Embedding model (uses Ollama)
+  embedding_model: "nomic-embed-text"
+  
+  # How many similar cases to retrieve
+  retrieval_limit: 5
+  
+  # Similarity threshold for relevance
+  similarity_threshold: 0.7
+
+agents:
+  # Path to your existing stock analysis pipeline
+  pipeline_path: "../../ai_stock_agent_analysis.py"
+  
+  # Agent timeout (seconds)
+  agent_timeout: 60
+  
+  # Your 8 agents configuration
+  existing_agents:
+    - name: "alchemy_screener"
+      cell: ["symbolic", "cognition", "classes"]
+      
+    - name: "tepper_valuation"
+      cell: ["symbolic", "evaluation", "implications"]
+      
+    - name: "coarse_grain"
+      cell: ["semantic", "cognition", "classes"]
+      
+    - name: "ricci_flow"
+      cell: ["figural", "cognition", "relations"]
+      
+    - name: "magnet"
+      cell: ["behavioral", "cognition", "systems"]
+      
+    - name: "deltalag"
+      cell: ["behavioral", "cognition", "relations"]
+      
+    - name: "ms_hgfn"
+      cell: ["figural", "convergent", "systems"]
+      
+    - name: "dynamic_ml"
+      cell: ["symbolic", "evaluation", "implications"]
+
+lattice:
+  # Use reduced 24-cell lattice instead of full 120
+  reduced_mode: false
+  
+  # Operations to include (full: all 5)
+  operations:
+    - cognition
+    - memory
+    - divergent
+    - convergent
+    - evaluation
+    
+  # Contents to include (full: all 4)
+  contents:
+    - figural
+    - symbolic
+    - semantic
+    - behavioral
+    
+  # Products to include (full: all 6)
+  products:
+    - units
+    - classes
+    - relations
+    - systems
+    - transformations
+    - implications
+
+synthesis:
+  # How to combine agent outputs
+  strategy: "weighted_vote"  # Options: weighted_vote, llm_synthesis, rule_based
+  
+  # Minimum confidence to generate signal
+  confidence_threshold: 0.55
+  
+  # Require cross-content validation
+  require_cross_validation: true
+
+evaluation:
+  # Track signal outcomes for this many days
+  outcome_tracking_days: 30
+  
+  # Minimum samples for cell reliability score
+  min_samples_for_reliability: 10
+
+logging:
+  level: "INFO"
+  file: "./data/lattice.log"

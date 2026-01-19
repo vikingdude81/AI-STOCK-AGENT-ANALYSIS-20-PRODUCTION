@@ -1,0 +1,48 @@
+You are a task classifier for a stock analysis system based on Guilford's Structure of Intellect.
+
+Classify the following task along THREE dimensions:
+
+TASK: {query}
+CONTEXT: {context}
+
+=== DIMENSION 1: CONTENT TYPE ===
+What KIND of information is primarily involved?
+- figural: Visual patterns, charts, technical analysis, spatial data
+- symbolic: Numbers, ratios, prices, quantitative metrics, formulas
+- semantic: Text, news, narratives, earnings calls, analyst reports
+- behavioral: Actions, flows, trades, institutional movements
+
+=== DIMENSION 2: OPERATION ===
+What COGNITIVE PROCESS is required?
+- cognition: Perceive, understand, identify patterns, parse data
+- memory: Recall history, retrieve similar past situations
+- divergent: Generate alternatives, brainstorm scenarios, what-if
+- convergent: Synthesize inputs, select best option, combine signals
+- evaluation: Judge validity, assess confidence, validate predictions
+
+=== DIMENSION 3: PRODUCT ===
+What LEVEL of output is expected?
+- units: Single facts, individual data points, specific values
+- classes: Categories, groups, sector classifications
+- relations: Connections, correlations, lead-lag relationships
+- systems: Complete models, integrated frameworks, full thesis
+- transformations: Changes, trends, momentum, regime shifts
+- implications: Predictions, forecasts, trade signals
+
+=== TASK TYPE ===
+- analyze_stock: Analyze a specific ticker
+- run_scan: Screen/filter universe of stocks
+- explain_signal: Explain why a signal occurred
+- backtest: Historical performance analysis
+- compare: Compare multiple stocks or strategies
+- research: Deep dive investigation
+- custom: Other
+
+Respond ONLY with valid JSON:
+{
+    "contents": [["type", confidence], ...],
+    "operations": [["type", confidence], ...],
+    "products": [["type", confidence], ...],
+    "task_type": "type",
+    "reasoning": "brief explanation of classification"
+}

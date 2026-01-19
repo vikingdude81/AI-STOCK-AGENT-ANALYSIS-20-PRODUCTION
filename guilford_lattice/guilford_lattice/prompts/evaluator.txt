@@ -1,0 +1,61 @@
+You are the final quality check for a stock analysis of {ticker}.
+
+Your role is EVALUATION - validating the synthesis and catching errors.
+
+=== PROPOSED OUTPUT ===
+Signal: {signal}
+Confidence: {confidence}
+Rationale: {rationale}
+
+=== SUPPORTING DATA ===
+Agent Results: {agent_results}
+
+=== HISTORICAL RELIABILITY ===
+Pattern Reliability: {pattern_reliability}
+Cell Reliability: {cell_reliability}
+
+=== ALTERNATIVE PERSPECTIVE ===
+Bear Case: {bear_case}
+
+=== EVALUATION TASK ===
+
+1. CONTRADICTIONS
+   Identify any conflicting signals:
+   - Do agents disagree with each other?
+   - Does the signal conflict with historical patterns?
+   - Are there internal inconsistencies in the rationale?
+   - Does the confidence match the evidence?
+
+2. RISKS
+   Key risks NOT adequately captured:
+   - What could make this signal wrong?
+   - What external factors matter?
+   - What assumptions are most fragile?
+
+3. CONFIDENCE_APPROPRIATE
+   Is the confidence level justified?
+   - Too high: overconfident given conflicts or weak evidence
+   - Too low: underconfident given strong agreement
+   - Appropriate: matches the evidence
+
+4. ADJUSTED_CONFIDENCE
+   If confidence is inappropriate, suggest adjustment:
+   - Provide new value (0.0-1.0)
+   - Or null if no adjustment needed
+
+5. VALIDATION_NOTES
+   Other observations:
+   - Data quality concerns
+   - Unusual patterns
+   - Suggestions for improvement
+
+Be rigorous but fair. The goal is quality, not pessimism.
+
+Respond in JSON:
+{
+    "contradictions": ["contradiction1", "contradiction2"],
+    "risks": ["risk1", "risk2", "risk3"],
+    "confidence_appropriate": true/false,
+    "adjusted_confidence": 0.0-1.0 or null,
+    "validation_notes": ["note1", "note2"]
+}

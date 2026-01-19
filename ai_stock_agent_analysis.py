@@ -20,7 +20,7 @@ warnings.filterwarnings('ignore', category=FutureWarning)
 CONFIG = {
     'alchemy': {
         'max_market_cap': 500e9,       # $500B max (allow mega-cap momentum stocks)
-        'min_fcf_yield': 0.00,          # 0% minimum (allow any positive FCF for growth)
+        'min_fcf_yield': 0.03,          # FIX #10: 3% minimum (meaningful FCF filter)
     },
     'tepper': {
         'discount_rate': 0.10,          # 10% required return
@@ -76,6 +76,11 @@ CONFIG = {
         'parallel_downloads': True,     # Enable parallel data downloads
         'max_workers': 4,               # Max parallel workers
         'timeout': 10,                  # Request timeout in seconds
+    },
+    'openbb': {
+        'enabled': True,                # Enable OpenBB integration (PHASE 1 & 2)
+        'fundamental_threshold': 0.60,  # 60/100 score to pass Agent 10
+        'provider': 'fmp',              # Default provider (Financial Modeling Prep)
     }
 }
 
@@ -125,7 +130,7 @@ def get_fmp_fundamentals(ticker):
 
         return {
             'price': quote[0].get('price'),
-            'fcf': latest.get('freeCashFlowPerShare', 0) * latest.get('numberOfShares', 0),
+            'fcf': latest.get('freeCashflow', 0),  # yfinance provides total FCF directly
             'shares': latest.get('numberOfShares'),
             'market_cap': latest.get('marketCap'),
         }
@@ -171,14 +176,30 @@ class DataCache:
     """
     Centralized cache for stock data to eliminate redundant API calls.
     Pre-fetches all stock info and price data once at pipeline start.
+
+    PHASE 1: Enhanced with OpenBB SDK integration for better data quality.
     """
 
-    def __init__(self):
+    def __init__(self, use_openbb=True):
         self.stock_info = {}
         self.price_data = None
         self.correlation_matrix = None
         self.returns_data = None
         self._prefetched = False
+
+        # PHASE 1: OpenBB integration
+        self.use_openbb = use_openbb
+        self.openbb_available = False
+        self.openbb_data = {}  # Store OpenBB-specific data
+
+        # Try to import OpenBB
+        if use_openbb:
+            try:
+                from openbb import obb
+                self.obb = obb
+                self.openbb_available = True
+            except ImportError:
+                self.openbb_available = False
 
     def prefetch(self, tickers, verbose=True):
         """
@@ -295,6 +316,105 @@ class DataCache:
             return self.returns_data
         valid = [t for t in tickers if t in self.returns_data.columns]
         return self.returns_data[valid] if valid else pd.DataFrame()
+
+    # ==========================================================================
+    # PHASE 1: OpenBB Integration Methods
+    # ==========================================================================
+
+    def get_openbb_fundamental(self, ticker):
+        """
+        PHASE 1: Get comprehensive fundamental data from OpenBB.
+        Falls back to yfinance if OpenBB unavailable.
+        """
+        if not self.openbb_available:
+            return self.get_info(ticker)  # Fallback to yfinance
+
+        # Check cache first
+        if ticker in self.openbb_data and 'fundamental' in self.openbb_data[ticker]:
+            return self.openbb_data[ticker]['fundamental']
+
+        try:
+            # Fetch from OpenBB
+            data = {}
+
+            # Get key metrics
+            try:
+                metrics = self.obb.equity.fundamental.metrics(symbol=ticker, provider='fmp')
+                if metrics and hasattr(metrics, 'results') and metrics.results:
+                    data['metrics'] = metrics.results[0].__dict__ if hasattr(metrics.results[0], '__dict__') else {}
+            except:
+                pass
+
+            # Get financial ratios
+            try:
+                ratios = self.obb.equity.fundamental.ratios(symbol=ticker, provider='fmp')
+                if ratios and hasattr(ratios, 'results') and ratios.results:
+                    data['ratios'] = ratios.results[0].__dict__ if hasattr(ratios.results[0], '__dict__') else {}
+            except:
+                pass
+
+            # Get company overview
+            try:
+                profile = self.obb.equity.profile(symbol=ticker, provider='fmp')
+                if profile and hasattr(profile, 'results') and profile.results:
+                    data['profile'] = profile.results[0].__dict__ if hasattr(profile.results[0], '__dict__') else {}
+            except:
+                pass
+
+            # Cache the data
+            if ticker not in self.openbb_data:
+                self.openbb_data[ticker] = {}
+            self.openbb_data[ticker]['fundamental'] = data
+
+            return data
+
+        except Exception as e:
+            # Fallback to yfinance on error
+            return self.get_info(ticker)
+
+    def get_openbb_financials(self, ticker, statement='income'):
+        """
+        PHASE 1: Get financial statements from OpenBB.
+
+        Args:
+            ticker: Stock symbol
+            statement: 'income', 'balance', or 'cash'
+
+        Returns: DataFrame of financial statement
+        """
+        if not self.openbb_available:
+            return pd.DataFrame()  # No fallback for this
+
+        cache_key = f'{statement}_statement'
+
+        # Check cache
+        if ticker in self.openbb_data and cache_key in self.openbb_data[ticker]:
+            return self.openbb_data[ticker][cache_key]
+
+        try:
+            if statement == 'income':
+                data = self.obb.equity.fundamental.income(symbol=ticker, provider='fmp', period='annual')
+            elif statement == 'balance':
+                data = self.obb.equity.fundamental.balance(symbol=ticker, provider='fmp', period='annual')
+            elif statement == 'cash':
+                data = self.obb.equity.fundamental.cash(symbol=ticker, provider='fmp', period='annual')
+            else:
+                return pd.DataFrame()
+
+            if data and hasattr(data, 'to_df'):
+                df = data.to_df()
+
+                # Cache it
+                if ticker not in self.openbb_data:
+                    self.openbb_data[ticker] = {}
+                self.openbb_data[ticker][cache_key] = df
+
+                return df
+
+        except Exception:
+            pass
+
+        return pd.DataFrame()
 
     def get_correlation(self, ticker1, ticker2):
         """Get correlation between two tickers from cached matrix"""
@@ -475,13 +595,32 @@ def agent_alchemy_screen(tickers, cache=None, verbose=True):
             if mcap == 0 or mcap > CONFIG['alchemy']['max_market_cap']:
                 continue
 
-            fcf = info.get('freeCashFlow')
-            fcf_yield = 0
-            if fcf is not None and fcf > 0 and mcap > 0:
-                fcf_yield = fcf / mcap
+            fcf = info.get('freeCashflow')  # Note: lowercase 'f' in yfinance
+
+            # CRITICAL FIX #1: Check for negative/missing FCF first
+            if fcf is None or fcf <= 0:
+                if verbose:
+                    print(f" [-] Rejected {t}: Negative or missing FCF (FCF: {fcf})")
+                continue
+
+            # Calculate FCF yield
+            fcf_yield = fcf / mcap
+
+            # CRITICAL FIX #1: Actually check FCF yield threshold (was missing!)
+            if fcf_yield < CONFIG['alchemy']['min_fcf_yield']:
+                if verbose:
+                    print(f" [-] Rejected {t}: FCF Yield {fcf_yield:.2%} < {CONFIG['alchemy']['min_fcf_yield']:.2%}")
+                continue
 
             rev_growth = info.get('revenueGrowth', 0) or 0
             earn_growth = info.get('earningsGrowth', 0) or 0
+
+            # Optional: Check for efficient growth (as claimed in docstring)
+            # Uncomment if you want to enforce this criterion:
+            # if rev_growth > 0 and earn_growth > 0 and earn_growth < rev_growth:
+            #     if verbose:
+            #         print(f" [-] Rejected {t}: Inefficient growth (Earnings {earn_growth:.1%} < Revenue {rev_growth:.1%})")
+            #     continue
 
             candidates.append(t)
             screening_data.append({
@@ -510,6 +649,36 @@ def agent_alchemy_screen(tickers, cache=None, verbose=True):
 # Source: David Tepper / Standard Quant
 # Logic: Reverse DCF to find "Implied Growth". Buys if priced for < 2% growth.
 # ==============================================================================
+def get_sector_discount_rate(sector, risk_free_rate=0.045):
+    """
+    FIX #11: Calculate dynamic discount rate based on sector risk profile.
+
+    Args:
+        sector: Sector name from yfinance
+        risk_free_rate: Current 10-year Treasury rate (default 4.5% as of 2026)
+
+    Returns: Appropriate discount rate for sector
+    """
+    # Equity risk premiums by sector (historical averages)
+    sector_premiums = {
+        'Technology': 0.10,               # High growth, high risk
+        'Communication Services': 0.09,   # Moderate-high risk
+        'Consumer Cyclical': 0.09,        # Cyclical risk
+        'Industrials': 0.08,              # Moderate risk
+        'Healthcare': 0.08,               # Moderate risk
+        'Financial Services': 0.09,       # Leverage risk
+        'Energy': 0.10,                   # Commodity risk
+        'Basic Materials': 0.09,          # Commodity risk
+        'Real Estate': 0.07,              # Lower risk (stable cash flows)
+        'Utilities': 0.06,                # Lowest risk (regulated)
+        'Consumer Defensive': 0.07,       # Low risk (stable demand)
+    }
+
+    # Get premium for sector, default to 8% if unknown
+    equity_premium = sector_premiums.get(sector, 0.08)
+
+    return risk_free_rate + equity_premium
+
 def agent_tepper_valuation(ticker, cache=None, verbose=True):
     """
     Reverse DCF valuation to find implied growth rate.
@@ -530,7 +699,7 @@ def agent_tepper_valuation(ticker, cache=None, verbose=True):
         stock = yf.Ticker(ticker) if not cache else None
 
         price = info.get('currentPrice')
-        fcf = info.get('freeCashFlow')
+        fcf = info.get('freeCashflow')  # Note: lowercase 'f' in yfinance
         shares = info.get('sharesOutstanding')
 
         if price is None:
@@ -581,18 +750,43 @@ def agent_tepper_valuation(ticker, cache=None, verbose=True):
                 print(f" [i] TIP: Set FMP_API_KEY in Secrets for better data coverage (free at financialmodelingprep.com)")
             return False, None
 
-        # Also check for zero shares to avoid division by zero
-        if shares == 0:
+        # CRITICAL FIX #2: Comprehensive validation before division
+        # Check for zero or negative price
+        if price <= 0:
             if verbose:
-                print(f" [!] Invalid shares count for {ticker}")
+                print(f" [!] Invalid price for {ticker}: ${price}")
             return False, None
 
+        # Check for zero or negative shares
+        if shares <= 0:
+            if verbose:
+                print(f" [!] Invalid shares count for {ticker}: {shares}")
+            return False, None
+
+        # Check for zero FCF (negative FCF is OK for growth companies, but zero causes issues)
+        if fcf == 0:
+            if verbose:
+                print(f" [!] Zero FCF for {ticker} - cannot calculate FCF per share")
+            return False, None
+
+        # Now safe to calculate
         fcf_per_share = fcf / shares
-        discount_rate = CONFIG['tepper']['discount_rate']
+
+        # FIX #11: Dynamic discount rate based on sector and current rates
+        sector = info.get('sector', 'Unknown')
+        discount_rate = get_sector_discount_rate(sector)
 
         # Simple Reverse DCF Approximation (Perpetuity)
         # Price = FCF / (Discount - Growth)  ->  Growth = Discount - (FCF / Price)
         implied_growth = discount_rate - (fcf_per_share / price)
+
+        # CRITICAL FIX #2: Sanity check for unrealistic implied growth
+        # Implied growth > 100% or < -100% is unrealistic and indicates data issues
+        if abs(implied_growth) > 1.0:
+            if verbose:
+                print(f" [!] Unrealistic implied growth for {ticker}: {implied_growth:.1%}")
+                print(f"     (Price: ${price:.2f}, FCF/Share: ${fcf_per_share:.2f})")
+            return False, None
 
         if verbose:
             print(f" [i] Market Implied Growth: {implied_growth:.2%}")
@@ -673,7 +867,7 @@ def agent_value_score(ticker, cache=None, verbose=True):
                 metrics['pb_ratio'] = f"{pb:.2f}"
 
         # 3. FCF Yield (20 points)
-        fcf = info.get('freeCashFlow')
+        fcf = info.get('freeCashflow')  # Note: lowercase 'f' in yfinance
         mcap = info.get('marketCap')
         if fcf and mcap and fcf > 0 and mcap > 0:
             fcf_yield = fcf / mcap
@@ -929,8 +1123,11 @@ def agent_ricci_peers(target, universe, cache=None, verbose=True):
         peers = {}
         target_corr = corr[target]
 
+        # FIX #13: Add statistical significance test for correlations
+        from scipy.stats import pearsonr
+
         for t in universe:
-            if t not in corr.columns:
+            if t not in corr.columns or t == target:  # Skip self
                 continue
 
             # "Positive Curvature" Proxy: High correlation + Shared neighbors
@@ -939,6 +1136,23 @@ def agent_ricci_peers(target, universe, cache=None, verbose=True):
             # Handle potential NaN or missing values
             if pd.isna(edge_weight):
                 continue
+
+            # FIX #13: Test statistical significance of correlation
+            try:
+                target_returns = returns[target].values
+                peer_returns = returns[t].values
+                _, pval = pearsonr(target_returns, peer_returns)
+
+                # Only accept correlations that are statistically significant
+                if pval >= 0.05:  # Not significant at 95% confidence
+                    continue
+
+                # Also require meaningful correlation strength
+                if abs(edge_weight) < 0.5:  # Weak correlation
+                    continue
+
+            except:
+                continue  # Skip if test fails
 
             # Neighborhood similarity (how similar are correlation profiles)
             neighborhood_sim = corr[target].corr(corr[t])
@@ -969,6 +1183,51 @@ def agent_ricci_peers(target, universe, cache=None, verbose=True):
 # Enhanced with: Coarse Graining (arXiv:2511.05463)
 # Logic: Sparsified Cross-Attention to find if a Leader moved N days ago
 # ==============================================================================
+def test_granger_causality(x, y, max_lag=1, significance=0.05):
+    """
+    FIX #12: Test Granger causality between two time series.
+
+    Tests if x Granger-causes y (i.e., past values of x help predict y).
+
+    Args:
+        x: Leader time series
+        y: Target time series
+        max_lag: Maximum lag to test
+        significance: P-value threshold
+
+    Returns: True if Granger causality is detected
+    """
+    try:
+        from statsmodels.tsa.stattools import grangercausalitytests
+        import pandas as pd
+
+        # Need at least 3x the lag for reliable test
+        min_length = max(12, 3 * max_lag)
+        if len(x) < min_length or len(y) < min_length:
+            return True  # Not enough data, pass through
+
+        # Prepare data
+        data = pd.DataFrame({
+            'y': y[-min_length:],
+            'x': x[-min_length:]
+        })
+
+        # Test Granger causality
+        results = grangercausalitytests(data[['y', 'x']], maxlag=max_lag, verbose=False)
+
+        # Check if any lag shows significant causality
+        for lag in range(1, max_lag + 1):
+            # Use F-test p-value
+            pvalue = results[lag][0]['ssr_ftest'][1]
+            if pvalue < significance:
+                return True  # Significant Granger causality found
+
+        return False  # No significant causality
+
+    except Exception as e:
+        # If test fails, be permissive (don't reject unnecessarily)
+        return True
+
 def agent_deltalag(target, leaders, sector_df=None, stock_sector_map=None, verbose=True):
     """
     Detect lead-lag relationships using time-varying lag detection.
@@ -1028,8 +1287,21 @@ def agent_deltalag(target, leaders, sector_df=None, stock_sector_map=None, verbo
                             # Use Spearman (robust to outliers)
                             corr, pval = spearmanr(leader_lagged, target_future)
 
-                            if np.isnan(corr) or pval > 0.10:  # Not significant
+                            # CRITICAL FIX #8: Tighten p-value threshold (was 0.10, now 0.05)
+                            if np.isnan(corr) or pval > 0.05:  # 95% confidence (standard)
                                 continue
+
+                            # FIX #12: Add Granger causality test for stronger validation
+                            # Only test if correlation is significant
+                            if abs(corr) > 0.3:  # Only test meaningful correlations
+                                try:
+                                    granger_passes = test_granger_causality(
+                                        leader_lagged, target_future, max_lag=1
+                                    )
+                                    if not granger_passes:
+                                        continue  # Reject if no causal relationship
+                                except:
+                                    pass  # If Granger test fails, fall back to correlation only
 
                             # Check if relationship is STABLE (similar in recent window)
                             if len(leader_lagged) > recent_window:
@@ -1050,9 +1322,21 @@ def agent_deltalag(target, leaders, sector_df=None, stock_sector_map=None, verbo
                                 best_lag = lag
                                 leader_stability_bonus = stability
 
-                                # Predict signal: what did leader do AFTER the lag period?
-                                future_return = leader_seq[-lag:].sum() if lag < len(leader_seq) else 0
-                                stock_signal = future_return * (1 if corr > 0 else -1)
+                                # CRITICAL FIX #3: Use PAST leader returns, not future
+                                # The bug was using leader_seq[-lag:] which is FUTURE data
+                                # We need to look at what the leader did BEFORE the lag period
+                                lookback_window = 5  # Look at leader's recent past performance
+                                if lag + lookback_window <= len(leader_seq):
+                                    # Get leader's returns from (lag+lookback) days ago to lag days ago
+                                    start_idx = -(lag + lookback_window)
+                                    end_idx = -lag if lag > 0 else None
+                                    past_return = leader_seq[start_idx:end_idx].sum()
+                                else:
+                                    # Not enough data, use single lag period
+                                    past_return = leader_seq[-(lag+1)] if lag + 1 <= len(leader_seq) else 0
+
+                                # Signal direction based on correlation and leader's past move
+                                stock_signal = past_return * (1 if corr > 0 else -1)
 
                                 leader_signals.append({
                                     'leader': leader,
@@ -1095,15 +1379,18 @@ def agent_deltalag(target, leaders, sector_df=None, stock_sector_map=None, verbo
 
                 if len(target_sector_seq) >= 10:
                     Q_sector = target_sector_seq[-5:]
-                    max_sector_attn = 0
-                    best_sector_leader = None
-                    best_sector_lag = 0
+
+                    # CRITICAL FIX #4: Collect ALL attention scores first (for softmax normalization)
+                    attention_scores = {}
+                    sector_signals_dict = {}
 
                     for other_sector in sector_df.columns:
                         if other_sector == target_sector:
                             continue
 
                         s_seq = sector_returns_norm[other_sector].values
+                        best_attn_for_sector = -np.inf
+                        best_lag_for_sector = 0
 
                         # Use configurable sector lag
                         for lag in range(1, CONFIG['coarse_grain']['sector_max_lag'] + 1):
@@ -1111,21 +1398,55 @@ def agent_deltalag(target, leaders, sector_df=None, stock_sector_map=None, verbo
                                 continue
 
                             K_sector = s_seq[-(5+lag):-lag]
-                            attn_sector = np.dot(Q_sector, K_sector) / np.sqrt(5)
+                            attn = np.dot(Q_sector, K_sector) / np.sqrt(5)
 
-                            if attn_sector > max_sector_attn:
-                                max_sector_attn = attn_sector
-                                best_sector_leader = other_sector
-                                best_sector_lag = lag
-                                sector_signal = s_seq[-lag:].sum()
+                            if attn > best_attn_for_sector:
+                                best_attn_for_sector = attn
+                                best_lag_for_sector = lag
 
-                    # Use configurable attention threshold
-                    if max_sector_attn > CONFIG['coarse_grain']['sector_attention_threshold']:
-                        if verbose:
-                            print(f" [!] Sector Leader Found: {best_sector_leader} → {target_sector}")
-                            print(f"     (Attn: {max_sector_attn:.2f}, Lag: {best_sector_lag}d)")
-                            direction = "Bullish" if sector_signal > 0 else "Bearish"
-                            print(f" [i] Sector Signal: {direction} (Strength: {sector_signal:.2f})")
+                        # Store best attention and signal for this sector
+                        if best_attn_for_sector > -np.inf:
+                            attention_scores[other_sector] = best_attn_for_sector
+                            sector_signals_dict[other_sector] = (s_seq[-best_lag_for_sector:].sum(), best_lag_for_sector)
+
+                    # CRITICAL FIX #4: Apply SOFTMAX normalization (proper attention mechanism)
+                    if attention_scores:
+                        attn_values = np.array(list(attention_scores.values()))
+
+                        # Softmax with numerical stability (subtract max before exp)
+                        attn_exp = np.exp(attn_values - np.max(attn_values))
+                        attn_softmax = attn_exp / attn_exp.sum()
+
+                        # Create normalized attention weights dict
+                        attention_weights = dict(zip(attention_scores.keys(), attn_softmax))
+
+                        # Weighted sum of sector signals (instead of just taking max)
+                        weighted_signal = 0
+                        for sector, weight in attention_weights.items():
+                            signal, lag = sector_signals_dict[sector]
+                            weighted_signal += weight * signal
+
+                        sector_signal = weighted_signal
+
+                        # Find best sector for reporting (highest attention weight)
+                        best_sector_leader = max(attention_weights, key=attention_weights.get)
+                        max_sector_attn = attention_weights[best_sector_leader]
+                        best_sector_lag = sector_signals_dict[best_sector_leader][1]
+
+                        # Use configurable attention threshold
+                        if max_sector_attn > CONFIG['coarse_grain']['sector_attention_threshold']:
+                            if verbose:
+                                print(f" [!] Sector Leader Found: {best_sector_leader} → {target_sector}")
+                                print(f"     (Normalized Attn: {max_sector_attn:.2f}, Lag: {best_sector_lag}d)")
+                                direction = "Bullish" if sector_signal > 0 else "Bearish"
+                                print(f" [i] Sector Signal (Weighted): {direction} (Strength: {sector_signal:.2f})")
+
+                                # Show top contributing sectors
+                                top_sectors = sorted(attention_weights.items(), key=lambda x: x[1], reverse=True)[:3]
+                                print(f" [i] Top sector contributors:")
+                                for sec, wt in top_sectors:
+                                    sig, lg = sector_signals_dict[sec]
+                                    print(f"     {sec}: weight={wt:.2f}, signal={sig:+.2f}, lag={lg}d")
 
         except Exception as e:
             if verbose:
@@ -1156,10 +1477,12 @@ def agent_magnet_confirmation(cluster, verbose=True):
     if verbose:
         print("--- AGENT 5: MAGNET NETWORK CHECK ---")
 
-    if not cluster:
+    # CRITICAL FIX #5: Check cluster size (must have >= 2 stocks)
+    if not cluster or len(cluster) < 2:
         if verbose:
-            print(" [i] No cluster provided, defaulting to neutral")
-        return True, 0
+            print(f" [!] Cluster too small ({len(cluster) if cluster else 0} stocks). Need >= 2 for momentum.")
+            print(" [i] Cannot confirm with single-stock cluster, defaulting to neutral")
+        return True, 0  # Neutral when no valid cluster
 
     try:
         data = yf.download(cluster, period="5d", progress=False, auto_adjust=True)['Close']
@@ -1457,13 +1780,17 @@ def agent_dynamic_ml_vote(ticker, cache=None, verbose=True):
         data['RSI'] = 100 - (100 / (1 + gains / (losses + 1e-10)))
 
         data = data.dropna()
-        
+
         if len(data) < 80:
             if verbose:
                 print(" [!] Insufficient data after feature creation")
             return True, 0.5, {'validation': 'insufficient_data'}
 
-        feature_names = ['Lag1', 'Lag2', 'Lag3', 'Vol_Chg']
+        # HIGH PRIORITY FIX #7: Use ALL created features (not just 4)
+        # Was only using: ['Lag1', 'Lag2', 'Lag3', 'Vol_Chg']
+        # Now using all 8 features for better predictive power
+        feature_names = ['Lag1', 'Lag2', 'Lag3', 'Mom_5d', 'Mom_20d',
+                         'Vol_Ratio', 'Vol_Chg', 'RSI']
         X = data[feature_names]
         
         # CRITICAL FIX: Target is NEXT day's return (shift -1), not same-day
@@ -1515,11 +1842,17 @@ def agent_dynamic_ml_vote(ticker, cache=None, verbose=True):
             
             # Train model on this fold
             n_trees = CONFIG['scanner']['ml_n_estimators']
+            # HIGH PRIORITY FIX #6: Improved regularization to prevent overfitting
             model = RandomForestClassifier(
-                n_estimators=n_trees, 
-                max_depth=4,
-                min_samples_leaf=5,
-                random_state=42
+                n_estimators=n_trees,
+                max_depth=4,                 # Good depth
+                min_samples_leaf=10,         # Increased from 5 to 10 (more regularization)
+                min_samples_split=20,        # NEW: Prevent tiny splits
+                max_features='sqrt',         # NEW: Feature sampling (reduces correlation)
+                class_weight='balanced',     # NEW: Handle class imbalance
+                random_state=42,
+                bootstrap=True,              # Explicit bootstrap sampling
+                oob_score=False              # Don't need OOB for walk-forward
             )
             model.fit(X_train, y_train)
             
@@ -1635,6 +1968,13 @@ def agent_dynamic_ml_vote(ticker, cache=None, verbose=True):
             print(f" [i] Raw Prediction: {pred_proba:.2f} -> Calibrated: {calibrated_conf:.2f}")
             print(f" [i] Top Feature: {top_feature} ({importance[top_feature]:.2f})")
 
+        # FIX #14: Disable unreliable ML predictions
+        # If model shows no skill or negative skill, return neutral vote
+        if not model_reliable:
+            if verbose:
+                print(f" [!] Model unreliable (skill score {skill_score:.2f}) - returning NEUTRAL vote")
+            return False, 0.50, feature_breakdown  # Neutral, no vote
+
         # Use calibrated confidence for decision
         return calibrated_conf > 0.55, calibrated_conf, feature_breakdown
 
@@ -1642,6 +1982,534 @@ def agent_dynamic_ml_vote(ticker, cache=None, verbose=True):
         if verbose:
             print(f" [!] Error: {e}")
         return True, 0.5, {'error': str(e)}
+
+# ==============================================================================
+# AGENT 10: OPENBB FUNDAMENTAL ANALYST (Phase 2)
+# Source: Enhanced fundamental analysis using OpenBB SDK
+# Logic: Deep dive financial health analysis with multi-year trends
+# ==============================================================================
+def agent_openbb_fundamental_analyst(ticker, cache=None, verbose=True):
+    """
+    PHASE 2: OpenBB Fundamental Analysis Agent
+
+    Deep dive into financial health using OpenBB data.
+    Analyzes trends, quality metrics, and red flags.
+
+    Returns: (pass: bool, score: float, details: dict)
+    """
+    if verbose:
+        print(f"--- AGENT 10: OPENBB FUNDAMENTAL ANALYST ({ticker}) ---")
+
+    if cache is None or not cache.openbb_available:
+        if verbose:
+            print(" [!] OpenBB not available - skipping fundamental analysis")
+        return True, 0.5, {'skipped': 'OpenBB not available'}
+
+    try:
+        score = 0
+        max_score = 100
+        details = {}
+
+        # Get financial data from OpenBB cache
+        income_stmt = cache.get_openbb_financials(ticker, 'income')
+        balance_sheet = cache.get_openbb_financials(ticker, 'balance')
+        cash_flow = cache.get_openbb_financials(ticker, 'cash')
+        fundamental = cache.get_openbb_fundamental(ticker)
+
+        # 1. Revenue Growth Quality (20 points)
+        if not income_stmt.empty and 'revenue' in income_stmt.columns:
+            revenues = income_stmt['revenue'].dropna().sort_index()
+
+            if len(revenues) >= 3:
+                # Calculate CAGR
+                years = len(revenues) - 1
+                if revenues.iloc[0] > 0:
+                    cagr = (revenues.iloc[-1] / revenues.iloc[0]) ** (1/years) - 1
+
+                    # Check consistency (low variance = high quality)
+                    yoy_growth = revenues.pct_change().dropna()
+                    if len(yoy_growth) > 0 and abs(yoy_growth.mean()) > 0.01:
+                        consistency = 1 - min(1.0, yoy_growth.std() / abs(yoy_growth.mean()))
+
+                        if cagr > 0.15 and consistency > 0.5:  # 15%+ CAGR, consistent
+                            score += 20
+                            details['revenue_quality'] = 'Excellent'
+                        elif cagr > 0.10:
+                            score += 10
+                            details['revenue_quality'] = 'Good'
+                        else:
+                            details['revenue_quality'] = 'Weak'
+
+                        details['revenue_cagr'] = f"{cagr:.1%}"
+
+        # 2. Margin Trends (20 points)
+        if not income_stmt.empty and 'gross_profit' in income_stmt.columns and 'revenue' in income_stmt.columns:
+            gross_margin = (income_stmt['gross_profit'] / income_stmt['revenue']).dropna().sort_index()
+
+            if len(gross_margin) >= 2:
+                margin_trend = gross_margin.iloc[-1] - gross_margin.iloc[0]
+
+                if margin_trend > 0.02:  # Expanding margins
+                    score += 20
+                    details['margin_trend'] = 'Expanding'
+                elif margin_trend > -0.01:  # Stable
+                    score += 10
+                    details['margin_trend'] = 'Stable'
+                else:
+                    details['margin_trend'] = 'Contracting'
+
+        # 3. Balance Sheet Health (20 points)
+        if not balance_sheet.empty:
+            if 'total_debt' in balance_sheet.columns and 'total_equity' in balance_sheet.columns:
+                debt = balance_sheet['total_debt'].iloc[-1]
+                equity = balance_sheet['total_equity'].iloc[-1]
+
+                if equity > 0:
+                    debt_to_equity = debt / equity
+
+                    if debt_to_equity < 0.5:  # Low debt
+                        score += 20
+                        details['leverage'] = f'Low ({debt_to_equity:.2f}x)'
+                    elif debt_to_equity < 1.5:  # Moderate
+                        score += 10
+                        details['leverage'] = f'Moderate ({debt_to_equity:.2f}x)'
+                    else:
+                        details['leverage'] = f'High ({debt_to_equity:.2f}x)'
+
+        # 4. Free Cash Flow Trend (20 points)
+        if not cash_flow.empty and 'free_cash_flow' in cash_flow.columns:
+            fcf = cash_flow['free_cash_flow'].dropna().sort_index()
+
+            if len(fcf) >= 3:
+                # Check if FCF is growing
+                if abs(fcf.iloc[0]) > 0:
+                    fcf_growth = (fcf.iloc[-1] - fcf.iloc[0]) / abs(fcf.iloc[0])
+
+                    if fcf_growth > 0.2 and fcf.iloc[-1] > 0:  # Growing FCF
+                        score += 20
+                        details['fcf_trend'] = 'Growing'
+                    elif fcf.iloc[-1] > 0:  # Positive but flat
+                        score += 10
+                        details['fcf_trend'] = 'Positive'
+                    else:
+                        details['fcf_trend'] = 'Negative'
+
+        # 5. Return Metrics (20 points)
+        if fundamental and 'metrics' in fundamental:
+            metrics = fundamental['metrics']
+
+            # Look for ROIC or ROE
+            roic = metrics.get('roic', metrics.get('return_on_invested_capital', 0))
+            roe = metrics.get('roe', metrics.get('return_on_equity', 0))
+
+            best_return = max(roic, roe) if roic and roe else (roic or roe or 0)
+
+            if best_return > 0.15:  # 15%+ return (excellent)
+                score += 20
+                details['returns'] = f"{best_return:.1%} (Excellent)"
+            elif best_return > 0.10:  # 10%+ (good)
+                score += 10
+                details['returns'] = f"{best_return:.1%} (Good)"
+            else:
+                details['returns'] = f"{best_return:.1%} (Weak)" if best_return else "N/A"
+
+        # Final decision
+        pass_threshold = 60  # Need 60/100 to pass
+        passed = score >= pass_threshold
+        final_score = score / max_score
+
+        if verbose:
+            print(f" [i] Fundamental Score: {score}/{max_score} ({final_score:.1%})")
+            print(f" [i] Quality Assessment:")
+            for key, value in details.items():
+                print(f"     - {key}: {value}")
+            print(f" [{'PASS' if passed else 'FAIL'}] Quality: {'PASS' if passed else 'FAIL'}")
+
+        return passed, final_score, details
+
+    except Exception as e:
+        if verbose:
+            print(f" [!] Error: {e}")
+        import traceback
+        if verbose:
+            traceback.print_exc()
+        return True, 0.5, {'error': str(e)}  # Neutral on error
+
+# ==============================================================================
+# AGENT 11: ALTERNATIVE DATA ANALYST (Phase 3)
+# Source: OpenBB SDK - Insider trading, short interest, institutional flows
+# Logic: Smart money signals and market microstructure analysis
+# ==============================================================================
+def agent_openbb_alternative_data(ticker, cache=None, verbose=True):
+    """
+    PHASE 3: Alternative Data Analysis Agent
+
+    Analyzes insider trading, short interest, institutional flows.
+    Provides smart money signals and red flags.
+
+    Returns: (signal: str, strength: float, details: dict)
+    signal: "BULLISH", "BEARISH", or "NEUTRAL"
+    strength: 0.0-1.0 (confidence level)
+    """
+    if verbose:
+        print(f"--- AGENT 11: ALTERNATIVE DATA ANALYST ({ticker}) ---")
+
+    if cache is None or not cache.openbb_available:
+        if verbose:
+            print(" [!] OpenBB not available - skipping alternative data")
+        return "NEUTRAL", 0.5, {'skipped': 'OpenBB not available'}
+
+    try:
+        signal = "NEUTRAL"
+        strength = 0.5
+        details = {}
+        bullish_signals = 0
+        bearish_signals = 0
+
+        # 1. Insider Trading Analysis
+        try:
+            insider_data = cache.obb.equity.ownership.insider_trading(
+                symbol=ticker,
+                provider='fmp',
+                limit=20
+            )
+
+            if insider_data and hasattr(insider_data, 'results') and insider_data.results:
+                # Analyze recent trades
+                buy_value = 0
+                sell_value = 0
+
+                for trade in insider_data.results[:20]:
+                    trade_dict = trade.__dict__ if hasattr(trade, '__dict__') else {}
+                    transaction_type = trade_dict.get('transaction_type', '').upper()
+                    value = trade_dict.get('securities_transacted', 0) * trade_dict.get('price', 0)
+
+                    if 'BUY' in transaction_type or 'PURCHASE' in transaction_type:
+                        buy_value += value
+                    elif 'SALE' in transaction_type or 'SELL' in transaction_type:
+                        sell_value += value
+
+                net_insider = buy_value - sell_value
+
+                if net_insider > 1_000_000:  # Net buying > $1M
+                    bullish_signals += 2
+                    details['insider_trading'] = f"Net Buying ${net_insider/1e6:.1f}M"
+                elif net_insider < -1_000_000:  # Net selling > $1M
+                    bearish_signals += 2
+                    details['insider_trading'] = f"Net Selling ${abs(net_insider)/1e6:.1f}M"
+                else:
+                    details['insider_trading'] = "Neutral activity"
+            else:
+                details['insider_trading'] = "No data"
+
+        except Exception as e:
+            details['insider_trading'] = "Data unavailable"
+
+        # 2. Institutional Ownership
+        try:
+            institutional = cache.obb.equity.ownership.institutional(
+                symbol=ticker,
+                provider='fmp'
+            )
+
+            if institutional and hasattr(institutional, 'results') and institutional.results:
+                # Check if institutional ownership is increasing
+                inst_ownership = institutional.results[0].__dict__ if hasattr(institutional.results[0], '__dict__') else {}
+
+                ownership_pct = inst_ownership.get('institutional_holders_pct', 0)
+
+                if ownership_pct and ownership_pct > 0.7:  # >70% institutional
+                    bullish_signals += 1
+                    details['institutional'] = f"{ownership_pct:.1%} ownership (High)"
+                elif ownership_pct and ownership_pct > 0.5:
+                    details['institutional'] = f"{ownership_pct:.1%} ownership (Moderate)"
+                else:
+                    details['institutional'] = f"{ownership_pct:.1%} ownership" if ownership_pct else "No data"
+            else:
+                details['institutional'] = "No data"
+
+        except Exception:
+            details['institutional'] = "Data unavailable"
+
+        # 3. Short Interest (via price action as proxy if direct data unavailable)
+        try:
+            # Try to get short volume
+            short_data = cache.obb.equity.shorts.short_volume(
+                symbol=ticker,
+                provider='stockgrid'
+            )
+
+            if short_data and hasattr(short_data, 'results') and short_data.results:
+                recent_short = short_data.results[0].__dict__ if hasattr(short_data.results[0], '__dict__') else {}
+                short_volume_pct = recent_short.get('short_volume_percent', 0)
+
+                if short_volume_pct and short_volume_pct > 0.4:  # >40% short volume
+                    bearish_signals += 1
+                    details['short_interest'] = f"High ({short_volume_pct:.1%})"
+                elif short_volume_pct and short_volume_pct < 0.2:  # <20% short volume
+                    bullish_signals += 1
+                    details['short_interest'] = f"Low ({short_volume_pct:.1%})"
+                else:
+                    details['short_interest'] = f"Normal ({short_volume_pct:.1%})" if short_volume_pct else "No data"
+            else:
+                details['short_interest'] = "No data"
+
+        except Exception:
+            details['short_interest'] = "Data unavailable"
+
+        # Calculate final signal
+        net_signals = bullish_signals - bearish_signals
+
+        if net_signals >= 2:
+            signal = "BULLISH"
+            strength = min(0.9, 0.5 + (net_signals * 0.1))
+        elif net_signals <= -2:
+            signal = "BEARISH"
+            strength = max(0.1, 0.5 - (abs(net_signals) * 0.1))
+        else:
+            signal = "NEUTRAL"
+            strength = 0.5
+
+        if verbose:
+            print(f" [i] Alternative Data Signal: {signal}")
+            print(f" [i] Strength: {strength:.1%}")
+            print(f" [i] Bullish Signals: {bullish_signals}, Bearish: {bearish_signals}")
+            for key, value in details.items():
+                print(f"     - {key}: {value}")
+
+        return signal, strength, details
+
+    except Exception as e:
+        if verbose:
+            print(f" [!] Error: {e}")
+        return "NEUTRAL", 0.5, {'error': str(e)}
+
+# ==============================================================================
+# AGENT 12: MACRO CONTEXT ANALYST (Phase 4)
+# Source: OpenBB SDK - Market regime, economic indicators, risk environment
+# Logic: Top-down market analysis for position sizing and strategy adjustment
+# ==============================================================================
+def agent_openbb_macro_context(cache=None, verbose=True):
+    """
+    PHASE 4: Macro Context Analysis Agent
+
+    Analyzes market regime, economic indicators, risk environment.
+    Helps size positions and adjust strategy.
+
+    Returns: (regime: str, risk_level: float, details: dict)
+    regime: "RISK_ON", "MIXED", or "RISK_OFF"
+    risk_level: 0.0-1.0 (0=low risk, 1=high risk)
+    """
+    if verbose:
+        print("--- AGENT 12: MACRO CONTEXT ANALYST ---")
+
+    if cache is None or not cache.openbb_available:
+        if verbose:
+            print(" [!] OpenBB not available - skipping macro analysis")
+        return "UNKNOWN", 0.5, {'skipped': 'OpenBB not available'}
+
+    try:
+        details = {}
+        risk_score = 0  # 0-100 (higher = more risk)
+
+        # 1. VIX Level (volatility index)
+        try:
+            vix_data = cache.obb.index.price.historical(
+                symbol='VIX',
+                provider='yfinance',
+                start_date='2024-01-01'
+            )
+
+            if vix_data and hasattr(vix_data, 'results') and vix_data.results:
+                current_vix = vix_data.results[-1].__dict__.get('close', 20) if hasattr(vix_data.results[-1], '__dict__') else 20
+
+                if current_vix < 15:
+                    risk_score += 0
+                    details['vix'] = f"{current_vix:.1f} (Low volatility)"
+                elif current_vix < 25:
+                    risk_score += 30
+                    details['vix'] = f"{current_vix:.1f} (Normal)"
+                else:
+                    risk_score += 70
+                    details['vix'] = f"{current_vix:.1f} (High volatility)"
+            else:
+                details['vix'] = "Unavailable"
+
+        except Exception:
+            details['vix'] = "Unavailable"
+
+        # 2. Market Trend (SPY)
+        try:
+            spy_data = cache.obb.equity.price.historical(
+                symbol='SPY',
+                provider='yfinance',
+                start_date='2023-01-01'
+            )
+
+            if spy_data and hasattr(spy_data, 'results') and spy_data.results:
+                # Get recent prices
+                prices = [r.__dict__.get('close', 0) if hasattr(r, '__dict__') else 0 for r in spy_data.results[-200:]]
+
+                if len(prices) >= 200:
+                    current_price = prices[-1]
+                    sma_200 = sum(prices) / len(prices)
+
+                    if current_price > sma_200:
+                        details['market_trend'] = "Bullish (Above 200-day SMA)"
+                    else:
+                        risk_score += 40
+                        details['market_trend'] = "Bearish (Below 200-day SMA)"
+                else:
+                    details['market_trend'] = "Insufficient data"
+            else:
+                details['market_trend'] = "Unavailable"
+
+        except Exception:
+            details['market_trend'] = "Unavailable"
+
+        # 3. Treasury Yields (if available)
+        try:
+            treasury_10y = cache.obb.fixedincome.government.treasury_rates(
+                provider='fred',
+                start_date='2024-01-01'
+            )
+
+            if treasury_10y and hasattr(treasury_10y, 'results') and treasury_10y.results:
+                recent_yield = treasury_10y.results[-1].__dict__ if hasattr(treasury_10y.results[-1], '__dict__') else {}
+                rate_10y = recent_yield.get('rate', 0)
+
+                if rate_10y:
+                    if rate_10y > 5.0:
+                        risk_score += 20
+                        details['treasury_10y'] = f"{rate_10y:.2f}% (High rates)"
+                    else:
+                        details['treasury_10y'] = f"{rate_10y:.2f}%"
+                else:
+                    details['treasury_10y'] = "No data"
+            else:
+                details['treasury_10y'] = "Unavailable"
+
+        except Exception:
+            details['treasury_10y'] = "Unavailable"
+
+        # Determine regime
+        if risk_score < 30:
+            regime = "RISK_ON"
+        elif risk_score < 60:
+            regime = "MIXED"
+        else:
+            regime = "RISK_OFF"
+
+        risk_level = risk_score / 100
+
+        if verbose:
+            print(f" [i] Market Regime: {regime}")
+            print(f" [i] Risk Level: {risk_score}/100 ({risk_level:.1%})")
+            for key, value in details.items():
+                print(f"     - {key}: {value}")
+
+        return regime, risk_level, details
+
+    except Exception as e:
+        if verbose:
+            print(f" [!] Error: {e}")
+        return "UNKNOWN", 0.5, {'error': str(e)}
+
+# ==============================================================================
+# AGENT 13: NEWS SENTIMENT ANALYST (Phase 5)
+# Source: OpenBB SDK - News aggregation and sentiment analysis
+# Logic: Recent news sentiment and breaking news detection
+# ==============================================================================
+def agent_openbb_news_sentiment(ticker, cache=None, verbose=True):
+    """
+    PHASE 5: News Sentiment Analysis Agent
+
+    Aggregates news sentiment from multiple sources.
+    Detects breaking news and sentiment shifts.
+
+    Returns: (sentiment: float, details: dict)
+    sentiment: 0.0-1.0 (0=very negative, 0.5=neutral, 1.0=very positive)
+    """
+    if verbose:
+        print(f"--- AGENT 13: NEWS SENTIMENT ANALYST ({ticker}) ---")
+
+    if cache is None or not cache.openbb_available:
+        if verbose:
+            print(" [!] OpenBB not available - skipping news analysis")
+        return 0.5, {'skipped': 'OpenBB not available'}
+
+    try:
+        # Get recent news
+        news_data = cache.obb.news.company(
+            symbol=ticker,
+            provider='benzinga',
+            limit=20
+        )
+
+        if not news_data or not hasattr(news_data, 'results') or not news_data.results:
+            return 0.5, {'status': 'No news available'}
+
+        details = {
+            'article_count': len(news_data.results),
+            'recent_headlines': []
+        }
+
+        # Collect headlines
+        for article in news_data.results[:5]:
+            article_dict = article.__dict__ if hasattr(article, '__dict__') else {}
+            headline = article_dict.get('title', article_dict.get('headline', 'N/A'))
+            details['recent_headlines'].append(headline)
+
+        # Simple sentiment: count positive/negative keywords
+        positive_keywords = ['beat', 'exceed', 'profit', 'growth', 'surge', 'gain', 'up', 'rise', 'strong', 'buy', 'upgrade']
+        negative_keywords = ['miss', 'fall', 'drop', 'loss', 'decline', 'weak', 'down', 'sell', 'downgrade', 'concern', 'warning']
+
+        positive_count = 0
+        negative_count = 0
+
+        for article in news_data.results:
+            article_dict = article.__dict__ if hasattr(article, '__dict__') else {}
+            text = (article_dict.get('title', '') + ' ' + article_dict.get('text', '')).lower()
+
+            for keyword in positive_keywords:
+                if keyword in text:
+                    positive_count += 1
+
+            for keyword in negative_keywords:
+                if keyword in text:
+                    negative_count += 1
+
+        # Calculate sentiment
+        total_signals = positive_count + negative_count
+        if total_signals > 0:
+            sentiment = positive_count / total_signals
+        else:
+            sentiment = 0.5  # Neutral if no keywords found
+
+        details['positive_signals'] = positive_count
+        details['negative_signals'] = negative_count
+        details['sentiment_score'] = f"{sentiment:.2f}"
+
+        if sentiment > 0.6:
+            details['sentiment_label'] = 'Positive'
+        elif sentiment < 0.4:
+            details['sentiment_label'] = 'Negative'
+        else:
+            details['sentiment_label'] = 'Neutral'
+
+        if verbose:
+            print(f" [i] News Sentiment: {details['sentiment_label']} ({sentiment:.2f})")
+            print(f" [i] Articles Analyzed: {details['article_count']}")
+            print(f" [i] Positive/Negative Signals: {positive_count}/{negative_count}")
+            if details['recent_headlines']:
+                print(f" [i] Latest: {details['recent_headlines'][0][:60]}...")
+
+        return sentiment, details
+
+    except Exception as e:
+        if verbose:
+            print(f" [!] Error: {e}")
+        return 0.5, {'error': str(e)}
 
 # ==============================================================================
 # AGENT 9: SENTIMENT ANALYZER (OpenAI-Powered)
@@ -2809,7 +3677,7 @@ def quick_scan(tickers, verbose=False):
             info = stock.info
 
             mcap = info.get('marketCap', 0)
-            fcf = info.get('freeCashFlow', 0)
+            fcf = info.get('freeCashflow', 0)  # Note: lowercase 'f' in yfinance
             price = info.get('currentPrice', 0)
 
             if mcap and fcf and price:

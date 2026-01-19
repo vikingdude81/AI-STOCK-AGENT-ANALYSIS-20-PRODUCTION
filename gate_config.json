@@ -1,0 +1,46 @@
+{
+  "core_tickers": [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN"
+  ],
+  "max_core_positions": 7,
+  "max_income_positions": 10,
+  "max_expedition_positions": 5,
+  "max_expedition_size_pct": 2.0,
+  "max_core_size_pct": 15.0,
+  "max_income_size_pct": 8.0,
+  "max_total_expedition_pct": 10.0,
+  "max_drawdown_pct": 20.0,
+  "same_day_entry_blocked": true,
+  "min_hours_before_entry": 24,
+  "max_expedition_days": 10,
+  "min_iv_rank_for_premium": 30,
+  "cc_delta_range": [
+    0.15,
+    0.3
+  ],
+  "csp_delta_range": [
+    0.2,
+    0.35
+  ],
+  "roll_at_profit_pct": 50,
+  "roll_at_delta_above": 0.5,
+  "no_new_short_within_days": 14,
+  "steward_checklist": [
+    "earnings_within_14_days",
+    "iv_rank_sufficient",
+    "delta_in_target_band",
+    "roll_rule_triggered",
+    "max_position_risk_ok"
+  ],
+  "scout_checklist": [
+    "one_reason_to_move",
+    "falsification_data",
+    "catalyst_window",
+    "not_extended",
+    "liquidity_ok"
+  ]
+}

@@ -2,7 +2,11 @@
 import warnings
 warnings.filterwarnings('default')
 import sys
-sys.path.insert(0, '/workspaces/crypto-ml-trading-system')
+from pathlib import Path
+
+# Add project directory to path (works across all environments)
+project_dir = Path(__file__).parent.absolute()
+sys.path.insert(0, str(project_dir))
 
 print("Testing AI Stock Agent Analysis - Checking for warnings...")
 print("="*70)
